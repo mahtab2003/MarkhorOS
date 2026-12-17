@@ -1,0 +1,45 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Live-session-only setup. Everything here is written into the live
+# overlay at boot, never into the squashfs, so none of it (demo user,
+# passwordless sudo, autologin, installer icon) can leak into an
+# installed system, which Calamares builds from the squashfs.
+set -e
+USER_NAME=markhor
+if ! id "$USER_NAME" >/dev/null 2>&1; then
+    useradd -m -s /bin/bash -c "Markhor User" "$USER_NAME"
+fi
+# Known, documented live password (the session autologins anyway).
+echo "$USER_NAME:markhor" | chpasswd
+for g in sudo audio video plugdev netdev bluetooth lpadmin scanner autologin; do
+    getent group "$g" >/dev/null || groupadd "$g" || true
+    usermod -aG "$g" "$USER_NAME" || true
+done
+printf '%s ALL=(ALL) NOPASSWD: ALL\n' "$USER_NAME" > /etc/sudoers.d/markhor-live
+chmod 440 /etc/sudoers.d/markhor-live
+mkdir -p /etc/lightdm/lightdm.conf.d
+cat > /etc/lightdm/lightdm.conf.d/90-markhor-live-autologin.conf <<EOF
+[Seat:*]
+autologin-user=$USER_NAME
+autologin-user-timeout=0
+autologin-session=markhor
+EOF
+HOME_DIR="$(getent passwd "$USER_NAME" | cut -d: -f6)"
+mkdir -p "$HOME_DIR/Desktop" "$HOME_DIR/.local/share/applications"
+for dest in "$HOME_DIR/Desktop/markhor-installer.desktop" \
+            "$HOME_DIR/.local/share/applications/markhor-installer.desktop"; do
+    cat > "$dest" <<'DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=Install Markhor OS
+Comment=Install Markhor OS to this computer (Calamares)
+Exec=/usr/lib/markhor-os/installer
+Icon=markhor
+Terminal=false
+Categories=System;
+DESKTOP
+    chmod +x "$dest"
+done
+chown -R "$USER_NAME:$USER_NAME" "$HOME_DIR/Desktop" "$HOME_DIR/.local"
+# hostname for the live session
+hostnamectl set-hostname markhoros 2>/dev/null || hostname markhoros || true

@@ -1,0 +1,13 @@
+[Unit]
+Description=Markhor OS live session setup (demo user autologin, installer icon)
+ConditionKernelCommandLine=boot=live
+After=live-config.service systemd-user-sessions.service
+Before=lightdm.service display-manager.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/markhor-os/live-setup
+
+[Install]
+WantedBy=multi-user.target

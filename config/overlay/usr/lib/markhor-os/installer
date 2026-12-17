@@ -1,0 +1,7 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Launch Calamares as root, keeping the X display. In the live
+# session sudo is passwordless; polkit would ask for a password the
+# demo user should not need to know.
+exec sudo -E env DISPLAY="$DISPLAY" XAUTHORITY="${XAUTHORITY:-$HOME/.Xauthority}" \
+    QT_QPA_PLATFORM=xcb calamares

@@ -1,0 +1,31 @@
+# Service ownership that packages set with chown(), by NAME (resolved
+# against the image's own passwd/group). Only used in chown-shim
+# sandbox builds, as a floor under the recorded chown log: if a
+# resumed build loses part of the log, these still ship correctly.
+# Format: path mode user group
+etc/chatscripts/provider 640 root dip
+etc/gshadow 640 root shadow
+etc/polkit-1/rules.d 750 root polkitd
+etc/ppp/peers/provider 640 root dip
+etc/shadow 640 root shadow
+etc/ssl/private 710 root ssl-cert
+etc/ssl/private/ssl-cert-snakeoil.key 640 root ssl-cert
+usr/bin/ssh-agent 2755 root _ssh
+usr/lib/dbus-1.0/dbus-daemon-launch-helper 4754 root messagebus
+usr/share/ppd/custom 3775 root lpadmin
+var/cache/man 755 man man
+var/lib/colord 755 colord colord
+var/lib/colord/icc 755 colord colord
+var/lib/libuuid 2775 uuidd uuidd
+var/lib/lightdm 750 lightdm lightdm
+var/lib/saned 755 saned saned
+var/lib/systemd/network 755 systemd-network systemd-network
+var/log/apt/term.log 640 root adm
+var/log/btmp 660 root utmp
+var/log/journal 2755 root systemd-journal
+var/log/lastlog 664 root utmp
+var/log/wtmp 664 root utmp
+var/mail 775 root mail
+var/cache/cups 770 root lp
+var/spool/cups 710 root lp
+etc/cups/ssl 710 root ssl-cert

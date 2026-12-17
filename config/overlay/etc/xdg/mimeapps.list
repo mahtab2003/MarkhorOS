@@ -1,0 +1,10 @@
+[Default Applications]
+text/html=firefox-esr.desktop
+x-scheme-handler/http=firefox-esr.desktop
+x-scheme-handler/https=firefox-esr.desktop
+application/pdf=org.gnome.Evince.desktop
+text/plain=org.xfce.mousepad.desktop
+inode/directory=markhor-files.desktop
+image/png=org.xfce.ristretto.desktop
+image/jpeg=org.xfce.ristretto.desktop
+application/zip=xarchiver.desktop

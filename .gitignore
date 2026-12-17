@@ -1,0 +1,5 @@
+work/
+out/
+input/*.deb
+*.log
+__pycache__/

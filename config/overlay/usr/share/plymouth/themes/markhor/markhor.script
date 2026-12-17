@@ -1,0 +1,29 @@
+# Markhor OS Plymouth theme: logo on near-black, gently pulsing.
+# Deliberately only the long-documented script API (Image, Sprite,
+# Window, refresh/message callbacks) so a Plymouth change cannot
+# turn the splash into a boot failure; worst case is a plain screen.
+Window.SetBackgroundTopColor(0.04, 0.05, 0.08);
+Window.SetBackgroundBottomColor(0.04, 0.05, 0.08);
+
+logo.image = Image("logo.png");
+logo.sprite = Sprite(logo.image);
+logo.x = Window.GetX() + Window.GetWidth() / 2 - logo.image.GetWidth() / 2;
+logo.y = Window.GetY() + Window.GetHeight() / 2 - logo.image.GetHeight() / 2;
+logo.sprite.SetPosition(logo.x, logo.y, 10);
+
+count = 0;
+fun refresh_callback() {
+    count++;
+    # slow breathing between 0.75 and 1.0 opacity
+    phase = (count % 100) / 100;
+    if (phase > 0.5) phase = 1 - phase;
+    logo.sprite.SetOpacity(0.75 + phase * 0.5);
+}
+Plymouth.SetRefreshFunction(refresh_callback);
+
+message.sprite = Sprite();
+message.sprite.SetPosition(20, 20, 100);
+fun message_callback(text) {
+    message.sprite.SetImage(Image.Text(text, 1, 1, 1));
+}
+Plymouth.SetMessageFunction(message_callback);

@@ -1,0 +1,172 @@
+# Markhor OS package list (Debian stable, amd64). One package per line.
+# Justification for every group is in README.md ("What is included and why").
+# The Markhor desktop itself is NOT here: it is the single swappable
+# .deb input to build.sh (MARKHOR_DEB), installed after this list.
+
+# --- kernel / live system / boot ---
+linux-image-amd64
+live-boot
+live-config
+live-config-systemd
+systemd-sysv
+systemd-timesyncd
+dbus
+dbus-user-session
+libpam-systemd
+polkitd
+plymouth
+# grub-pc and grub-efi-amd64 conflict in Debian; the -bin packages
+# plus grub-common let Calamares install either BIOS or UEFI GRUB
+grub-pc-bin
+grub-efi-amd64-bin
+grub-common
+grub2-common
+grub-efi-amd64-signed
+shim-signed
+efibootmgr
+os-prober
+
+# --- installer (Qt/KF libraries come with Calamares; no Plasma desktop) ---
+calamares
+calamares-settings-debian
+cryptsetup
+cryptsetup-initramfs
+lvm2
+
+# --- firmware / microcode (non-free-firmware, see README) ---
+firmware-linux
+firmware-iwlwifi
+firmware-realtek
+firmware-atheros
+firmware-brcm80211
+firmware-amd-graphics
+firmware-sof-signed
+intel-microcode
+amd64-microcode
+
+# --- X11 display stack (Markhor is X11; modesetting + vendor drivers) ---
+xserver-xorg-core
+xserver-xorg-video-all
+xserver-xorg-input-libinput
+xserver-xorg-input-wacom
+xinit
+x11-utils
+x11-xserver-utils
+xinput
+xclip
+libgl1-mesa-dri
+mesa-vulkan-drivers
+mesa-va-drivers
+vainfo
+lightdm
+lightdm-gtk-greeter
+
+# --- desktop plumbing Markhor actually calls ---
+xdg-desktop-portal
+xdg-utils
+xdg-user-dirs
+desktop-file-utils
+xfce4-terminal
+xfconf
+tmux
+zsh
+libnotify-bin
+brightnessctl
+iw
+rfkill
+upower
+udisks2
+gvfs
+accountsservice
+libpam-gnome-keyring
+gnome-keyring
+seahorse
+adwaita-icon-theme
+hicolor-icon-theme
+dconf-service
+fontconfig
+
+# --- network / bluetooth ---
+network-manager
+network-manager-gnome
+wpasupplicant
+bluez
+blueman
+avahi-daemon
+libnss-mdns
+iproute2
+iputils-ping
+bind9-dnsutils
+openssh-client
+ca-certificates
+curl
+wget
+
+# --- audio (PipeWire; pactl/amixer because Markhor probes them) ---
+pipewire
+pipewire-pulse
+pipewire-alsa
+wireplumber
+libspa-0.2-bluetooth
+pulseaudio-utils
+alsa-utils
+alsa-ucm-conf
+pavucontrol
+
+# --- daily-driver apps not already in the Markhor .deb ---
+firefox-esr
+mousepad
+ristretto
+evince
+mpv
+ffmpeg
+imagemagick
+poppler-utils
+xarchiver
+zip
+unzip
+7zip
+gparted
+cups
+cups-filters
+system-config-printer
+
+# --- fonts (Inter arrives as a Markhor dependency) ---
+fonts-noto-core
+fonts-noto-color-emoji
+fonts-dejavu
+fonts-liberation
+
+# --- filesystems / disks / hardware tools ---
+e2fsprogs
+dosfstools
+exfatprogs
+ntfs-3g
+btrfs-progs
+xfsprogs
+parted
+usbutils
+pciutils
+lshw
+acpi
+smartmontools
+systemd-zram-generator
+hdparm
+nvme-cli
+
+# --- base userland ---
+sudo
+locales
+console-setup
+keyboard-configuration
+tzdata
+nano
+less
+man-db
+manpages
+bash-completion
+htop
+fastfetch
+git
+gnupg
+apt-utils

@@ -1,0 +1,9 @@
+PRETTY_NAME="Markhor OS @OS_VERSION@ (based on Debian @DEBIAN_VERSION@)"
+NAME="Markhor OS"
+VERSION_ID="@OS_VERSION@"
+VERSION="@OS_VERSION@ (based on Debian @DEBIAN_VERSION@, @SUITE@)"
+ID=markhoros
+ID_LIKE=debian
+HOME_URL="https://github.com/mahtab2003/Markhor"
+SUPPORT_URL="https://github.com/mahtab2003/Markhor/issues"
+BUG_REPORT_URL="https://github.com/mahtab2003/Markhor/issues"
