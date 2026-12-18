@@ -59,14 +59,24 @@ defaultDesktopEnvironment:
 """)
 brand = cal / "branding/markhor"
 brand.mkdir(parents=True, exist_ok=True)
-shutil.copy(chroot / "usr/share/markhor-os/markhor-circle-512.png", brand / "logo.png")
-shutil.copy(chroot / "usr/share/markhor/wallpapers/aurora-dark.png", brand / "welcome.png")
+# Branding assets live next to this script (stylesheet, welcome art,
+# slideshow screenshots), so the installer looks like Markhor without
+# depending on which wallpapers the desktop .deb happens to ship.
+# 0.1 shipped the black logo on a near-black sidebar (1.03:1,
+# invisible) and an empty gradient as the welcome image; the sidebar
+# is now Markhor's light sidebar colour and the welcome is Highlands.
+src = pathlib.Path(__file__).resolve().parent / "branding"
+for name in ("logo.png", "welcome.png", "slide-desktop.png", "slide-settings.png",
+             "slide-mission.png", "stylesheet.qss"):
+    shutil.copy(src / name, brand / name)
 (brand / "branding.desc").write_text(f"""---
 componentName:   markhor
-welcomeStyleCalamares: true
+# false = "Welcome to the Markhor OS installer.", not
+# "Welcome to the Calamares installer for ...".
+welcomeStyleCalamares: false
 welcomeExpandingLogo: true
 windowExpanding: normal
-windowSize: 900px,620px
+windowSize: 1000px,660px
 windowPlacement: center
 strings:
     productName:         Markhor OS
@@ -76,10 +86,10 @@ strings:
     versionedName:       Markhor OS {os_version}
     shortVersionedName:  Markhor OS {os_version}
     bootloaderEntryName: Markhor OS
-    productUrl:          https://github.com/mahtab2003/Markhor
-    supportUrl:          https://github.com/mahtab2003/Markhor/issues
-    knownIssuesUrl:      https://github.com/mahtab2003/Markhor/issues
-    releaseNotesUrl:     https://github.com/mahtab2003/Markhor/releases
+    productUrl:          https://markhor-os.nxtsdev.com
+    supportUrl:          https://github.com/mahtab2003/MarkhorOS/issues
+    knownIssuesUrl:      https://github.com/mahtab2003/MarkhorOS/issues
+    releaseNotesUrl:     https://markhor-os.nxtsdev.com/releases.html
 sidebar: widget
 navigation: widget
 images:
@@ -87,42 +97,17 @@ images:
     productIcon:         "logo.png"
     productWelcome:      "welcome.png"
 slideshow:               "show.qml"
+# Markhor light tokens. Measured: dark logo on #ececf0 = 16.0:1,
+# step text 14.3:1, white on accent #0071e3 = 4.7:1.
 style:
-   SidebarBackground:    "#10151f"
-   SidebarText:          "#FFFFFF"
+   SidebarBackground:    "#ececf0"
+   SidebarText:          "#1d1d1f"
    SidebarTextCurrent:   "#ffffff"
-   SidebarBackgroundCurrent: "#1d2738"
+   SidebarBackgroundCurrent: "#0071e3"
 slideshowAPI: 2
 """)
-qml = """/* Markhor OS installer slideshow. GPL-3.0-or-later. */
-import QtQuick 2.0;
-import calamares.slideshow 1.0;
-Presentation
-{
-    id: presentation
-    Slide {
-        Image {
-            id: logo
-            source: "logo.png"
-            width: 220; height: 220
-            fillMode: Image.PreserveAspectFit
-            anchors.centerIn: parent
-            anchors.verticalCenterOffset: -40
-        }
-        Text {
-            anchors.horizontalCenter: logo.horizontalCenter
-            anchors.top: logo.bottom
-            anchors.topMargin: 16
-            text: qsTr("Installing Markhor OS @V@ (Markhor desktop @M@).<br/>" +
-                  "A hobby project based on Debian stable. No warranty; errors are expected.")
-            wrapMode: Text.WordWrap
-            width: 600
-            horizontalAlignment: Text.Center
-        }
-    }
-}
-"""
-(brand / "show.qml").write_text(qml.replace("@V@", os_version).replace("@M@", markhor_version))
+(brand / "show.qml").write_text(
+    (src / "show.qml").read_text().replace("@V@", os_version))
 # Debian's settings autostart an "Install Debian" desktop icon and
 # ship its launcher; Markhor OS has its own (markhor-live-setup).
 for f in ("etc/xdg/autostart/calamares-desktop-icon.desktop",
