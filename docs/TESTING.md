@@ -52,3 +52,43 @@ final ISO was rebuilt with the shim and the squashfs ownership was
 verified with unsquashfs (dbus helper, shadow, lightdm, journal) before
 the successful installer run above. Normal build hosts do not need the
 shim; sandbox rebuilds must set it.
+
+## Update 2026-12-18 — full install COMPLETED and installed system booted
+
+The same ISO (SHA-256 re-verified before the run) was installed end to end
+in QEMU TCG (UEFI/OVMF, q35, 4 vCPU, 2.5 GB RAM, blank 20 GiB SATA disk,
+erase-disk, demo user "Alex"). One attempt was killed at 29% by another
+sandbox runtime restart; the successful run used qcow2 disks with periodic
+`savevm` checkpoints and finished without needing them. Install clicked
+13:59Z, Calamares "All done." seen by 15:21Z (TCG emulation time, not a
+real-hardware figure) — partitioning, unpack, live/calamares package
+removal, user creation, initramfs and bootloader jobs all completed
+(screenshot 15).
+
+The ISO was then detached and the installed disk booted on its own:
+
+- GRUB boots "Markhor OS GNU/Linux", kernel 6.12.122+deb13-amd64 (16).
+- LightDM login screen (17); logging in as the created user reaches the
+  Markhor desktop (18). Note: the greeter asks for the username to be
+  typed (no pre-selected user) and shows "en_US.utf8" in its top bar.
+- User alex uid 1000 with sudo and desktop groups; hostname as chosen in
+  the installer; os-release "Markhor OS 0.1 (based on Debian 13.8)".
+- Disk: 300 MiB EFI at /boot/efi (EFI/Markhor_OS present), 14.4 GiB ext4
+  root with 3.4 GiB used, 5.3 GiB swap plus zram (19, 20).
+- RAM used at desktop with terminal open: 412 MB (19).
+- `systemctl --failed`: 0 units. APT sources are Debian trixie,
+  trixie-updates and trixie-security from deb.debian.org, signed by the
+  Debian archive keyring, main/contrib/non-free/non-free-firmware (20).
+- DHCP network up (enp0s4 10.0.2.15/24), markhor 0.1.2 installed,
+  calamares removed from the installed system (23).
+- System Settings and Minder (files, real home folders) open and render
+  correctly (21, 22). Clean ACPI poweroff.
+
+So the earlier "install completion NOT proven" gap is closed for UEFI in
+a VM. Still NOT proven: BIOS-mode install (BIOS live boot only), real
+hardware (Wi-Fi/GPU/sound/suspend), Secure Boot (must be off, by design),
+apt update/upgrade over the internet (guest had DHCP but no proven
+egress), virtio-blk install target. One host-side QEMU segfault occurred
+on a first boot attempt; the same disk booted cleanly on retry and again
+after a sandbox restart, so it is recorded as a host emulator incident,
+not an image defect.
