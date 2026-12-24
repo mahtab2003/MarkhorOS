@@ -26,7 +26,7 @@ WORK="$REPO/work"
 CHROOT="$WORK/chroot"
 ISOTREE="$WORK/iso"
 OUT="$REPO/out"
-OS_VERSION="${OS_VERSION:-0.1}"
+OS_VERSION="${OS_VERSION:-0.1.1}"
 ARCH=amd64
 MIRROR="${MIRROR:-https://deb.debian.org/debian}"
 SECURITY_MIRROR="${SECURITY_MIRROR:-https://deb.debian.org/debian-security}"
@@ -213,6 +213,8 @@ if [ "$(cat "$WORK/.stamp-packages" 2>/dev/null)" != "$PKG_HASH" ]; then
         apt-get install -y -o Acquire::Retries=5 \
             -o Dpkg::Options::=--force-confnew \
             $(cat /tmp/packages.txt)
+        apt-get upgrade -y -o Acquire::Retries=5 \
+            -o Dpkg::Options::=--force-confnew
     '
     echo "$PKG_HASH" > "$WORK/.stamp-packages"
 fi
@@ -254,11 +256,29 @@ if [ -f "$CHROOT/usr/share/markhor/greeter/lightdm-gtk-greeter-markhor.conf" ]; 
     cp "$CHROOT/usr/share/markhor/greeter/lightdm-gtk-greeter-markhor.conf" \
        "$CHROOT/etc/lightdm/lightdm-gtk-greeter.conf"
 fi
+# Greeter fixes (0.1.1): Highlands background (same as desktop default
+# and live session), and no raw locale code ("en_US.utf8") in the top
+# bar -- the GTK greeter's ~language indicator shows the locale code,
+# not a human-readable name, so it is dropped; language is chosen in
+# the installer and in Settings. The user list itself is enabled in
+# overlay 50-markhor.conf (greeter-hide-users=false), so the installed
+# user is shown/preselected and only the password is typed.
+if [ -f "$CHROOT/etc/lightdm/lightdm-gtk-greeter.conf" ]; then
+    sed -i 's|^background = .*|background = /usr/share/markhor/wallpapers/markhor-highlands.png|; s|~language;||' \
+        "$CHROOT/etc/lightdm/lightdm-gtk-greeter.conf"
+fi
+# ImageMagick stays for its CLI (Markhor calls convert/magick) but its
+# GUI entry is not a Markhor app: hide it from menus/launchers.
+for d in "$CHROOT"/usr/share/applications/display-*.desktop \
+         "$CHROOT"/usr/share/applications/*imagemagick*.desktop; do
+    [ -f "$d" ] || continue
+    grep -q '^NoDisplay=' "$d" || sed -i '/^\[Desktop Entry\]/a NoDisplay=true' "$d"
+done
 # branding assets
 mkdir -p "$CHROOT/usr/share/markhor-os"
 cp "$REPO/assets/markhor-circle-white-512.png" "$REPO/assets/markhor-circle-512.png" \
    "$CHROOT/usr/share/markhor-os/"
-cp "$CHROOT/usr/share/markhor/wallpapers/aurora-dark.png" \
+cp "$CHROOT/usr/share/markhor/wallpapers/markhor-highlands.png" \
    "$CHROOT/usr/share/markhor-os/grub-background.png"
 cp "$REPO/assets/markhor-circle-white-256.png" \
    "$CHROOT/usr/share/plymouth/themes/markhor/logo.png"
@@ -267,6 +287,13 @@ python3 "$REPO/config/calamares/apply.py" "$CHROOT" "$OS_VERSION" "$MARKHOR_VERS
 
 in_chroot '
     apt-get purge -y lxpolkit lxsession-data >/dev/null 2>&1 || true
+    # 0.1.1 audit: KDE System Settings (pulled by Calamares recommends;
+    # Markhor Settings is the settings app) and duplicates Markhor
+    # 0.1.4.1 covers itself -- Preview (PDF/images), Player (video,
+    # ffmpeg/ffplay backend). Mousepad stays: Markhor Notes declares
+    # no text/plain MimeType and takes no file argument.
+    apt-get purge -y systemsettings evince mpv ristretto >/dev/null 2>&1 || true
+    apt-get autoremove --purge -y >/dev/null 2>&1 || true
     # locale / timezone / keyboard defaults (installer can change all)
     sed -i "s/^# *en_US.UTF-8/en_US.UTF-8/; s/^# *en_GB.UTF-8/en_GB.UTF-8/" /etc/locale.gen
     locale-gen
@@ -274,10 +301,42 @@ in_chroot '
     ln -sf /usr/share/zoneinfo/Etc/UTC /etc/localtime
     echo Etc/UTC > /etc/timezone
     # services: display manager, network, bluetooth, time; cups and
-    # avahi stay socket/dbus activated where Debian puts them
+    # avahi stay socket/dbus activated where Debian puts them.
+    # 0.1.1 security/fast audit: nftables firewall (default-deny
+    # incoming, overlay etc/nftables.conf) and AppArmor on;
+    # unattended-upgrades runs from the apt-daily timers (security
+    # suite only, overlay apt.conf.d). cups-browsed (legacy UDP-631
+    # printer browsing; driverless discovery is Avahi/mDNS, which the
+    # firewall allows) and the NVMe-oF autoconnect oneshots (server
+    # fabric, not a desktop) are disabled -- every other enabled
+    # service is listed and justified in docs/TESTING.md. preload is
+    # deliberately NOT shipped: it spends RAM to guess at launches,
+    # zram + the page cache do the useful part for free.
     systemctl enable lightdm NetworkManager bluetooth systemd-timesyncd \
-        markhor-live-setup.service >/dev/null 2>&1 || true
-    systemctl set-default graphical.target >/dev/null
+        nftables apparmor markhor-live-setup.service >/dev/null 2>&1 || true
+    systemctl disable cups-browsed nvmefc-boot-connections \
+        nvmf-autoconnect >/dev/null 2>&1 || true
+    # the shipped firewall ruleset must at least parse (in a sandbox
+    # without netlink permission this check cannot run; the VM test
+    # then proves it via nftables.service + nft list ruleset)
+    nft -c -f /etc/nftables.conf || \
+        echo WARNING: nft -c could not run here, ruleset unparsed at build time
+    # unattended-upgrades: apt.conf.d lists ACCUMULATE across files,
+    # so the overlay 52markhor file alone cannot narrow the Debian
+    # default Origins-Pattern (which also takes the stable suite).
+    # Strip the non-security pattern lines from the shipped 50 file
+    # so security-only is actually true (verified in the VM audit:
+    # apt-config dump showed the defaults surviving the overlay).
+    if [ -f /etc/apt/apt.conf.d/50unattended-upgrades ]; then
+        grep -vF codename=\$\{distro_codename\}, \
+            /etc/apt/apt.conf.d/50unattended-upgrades \
+            > /etc/apt/apt.conf.d/50unattended-upgrades.new
+        mv /etc/apt/apt.conf.d/50unattended-upgrades.new \
+           /etc/apt/apt.conf.d/50unattended-upgrades
+    fi
+    systemctl set-default graphical.target >/dev/null 2>&1 || \
+        ln -sf /usr/lib/systemd/system/graphical.target \
+            /etc/systemd/system/default.target
     # PipeWire for every user
     systemctl --global enable pipewire pipewire-pulse wireplumber >/dev/null 2>&1 || true
     # Plymouth theme

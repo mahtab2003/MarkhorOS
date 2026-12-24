@@ -20,7 +20,7 @@ Interest, Inc.; this project is not affiliated with or endorsed by Debian.
 ## What you get
 
 - Debian stable (the build verifies the current stable codename from the
-  mirror; the first ISO is Debian 13.8 "trixie"), amd64, hybrid ISO that
+  mirror; the 0.1.1 ISO is Debian 13.8 "trixie", Markhor desktop 0.1.4.1), amd64, hybrid ISO that
   boots on BIOS and UEFI. **Secure Boot must be off to boot the ISO** —
   the live GRUB is unsigned. The installed system gets Debian's signed
   shim and GRUB.
@@ -75,10 +75,10 @@ second desktop, and the installer removes itself from the installed system.
 | Browser | Firefox ESR | Debian's own, security-updated by Debian, no snap/flatpak |
 | Files, terminal, settings, store, media apps | Markhor's own | Already in the Markhor `.deb`; duplicating them is bloat |
 | Terminal backend | xfce4-terminal + tmux + zsh + xfconf | What `markhor-terminal` actually launches (split panes, tabs) |
-| Text editor | Mousepad | Markhor Notes is notes; plain text/config still needs an editor |
-| PDF | Evince + poppler-utils | Reliable PDF; Markhor Preview uses poppler |
-| Media | mpv + ffmpeg | Markhor Player's backend; no VLC second stack |
-| Images | Ristretto + ImageMagick | Markhor Photos plus a plain viewer; Markhor calls ImageMagick |
+| Text editor | Mousepad | Markhor Notes declares no text/plain type and takes no file argument; plain text/config still needs an editor |
+| PDF / images | Markhor Preview + poppler-utils | Preview handles PDF and image files (0.1.1 dropped Evince/Ristretto duplicates) |
+| Media | Markhor Player + ffmpeg | Player handles video files via ffmpeg/ffplay (0.1.1 dropped the mpv duplicate); no VLC second stack |
+| Images | Markhor Photos/Preview + ImageMagick CLI | ImageMagick stays for convert/magick, which Markhor calls; its GUI entry is hidden |
 | Archives | Xarchiver, zip/unzip, 7zip | Right-click extract without GNOME's file-roller chain |
 | Network | NetworkManager + applet, BlueZ + Blueman | Markhor probes `nmcli`/`bluetoothctl`; GUIs as fallback |
 | Audio | PipeWire + WirePlumber, pavucontrol | `pactl`/`amixer` included because Markhor probes them |
@@ -87,12 +87,39 @@ second desktop, and the installer removes itself from the installed system.
 | Disks | GParted, udisks2, exFAT/NTFS/btrfs/XFS tools | A daily driver must read the USB stick you hand it |
 | Keyring | gnome-keyring + Seahorse | Browser/SSH secrets need somewhere to live |
 | Memory | zram (zstd, up to 4 GB) | Real headroom on small laptops, no disk swap needed |
-| Splash | Plymouth, small custom script theme | Logo on near-black; verbose and safe-graphics entries are in the boot menu |
+| Splash | Plymouth, small custom script theme | Logo fading in on near-black with a thin progress line fed by Plymouth's boot-progress callback; verbose and safe-graphics entries are in the boot menu |
 
 Deliberately **not** included, to stay light: LibreOffice (the single
 biggest item in most ISOs — `sudo apt install libreoffice` if you want it),
 Thunderbird, GIMP, Flatpak/Snap, an SSH server, games, and every language's
-translations (the image is English-only; see known limits).
+translations (the image is English-only; see known limits). `preload` is
+also deliberately absent: it spends RAM guessing which apps you will open;
+zram plus the kernel page cache do the useful part without a daemon.
+
+## Security defaults (0.1.1) — sane desktop defaults, not a hardened server
+
+- **Firewall on, default-deny incoming** (`nftables`, `/etc/nftables.conf`):
+  outgoing is unrestricted and replies are accepted; the only incoming
+  exceptions are loopback, ICMP/ICMPv6, and mDNS (UDP 5353, link-local,
+  which Avahi needs for driverless-printer discovery). No TCP port is
+  opened by default — CUPS listens on localhost only. Open a port by
+  adding a rule to that file; there is no firewall GUI.
+- **Automatic security updates on** (`unattended-upgrades`): package lists
+  refresh daily and only the Debian **security** suite installs itself;
+  point/feature updates still wait for you, and it never reboots on its
+  own. Turn it off in `/etc/apt/apt.conf.d/20auto-upgrades`.
+- **AppArmor enforcing** with Debian's shipped profiles (Firefox and
+  friends), **no SSH server** (client only), **no telemetry** — nothing in
+  the image phones home; the only network defaults are Debian's signed
+  repositories, NetworkManager, time sync and Avahi discovery.
+- Debian packages are verified against Debian's archive keyring, exactly
+  like Debian. **Secure Boot must be off to boot the ISO** (unsigned live
+  GRUB); the installed system gets Debian's signed shim and GRUB.
+- The live session's `markhor` / `markhor` login and passwordless sudo are
+  live-only and documented on the ISO; an installed system has only the
+  user you create, with a password and normal sudo.
+- That is the whole claim. This is a young hobby desktop with sensible
+  defaults, not an audited or hardened system — see the no-warranty box.
 
 ## Known limits, honestly
 
@@ -108,7 +135,7 @@ translations (the image is English-only; see known limits).
   save a few hundred MB. The installer can set locale, keyboard and
   timezone, but application translations stay English until you delete
   `/etc/dpkg/dpkg.cfg.d/markhor-os` and reinstall the packages you care about.
-- LightDM's login window is the GTK greeter with Markhor wallpaper, icons
+- LightDM's login window is the GTK greeter with the Highlands wallpaper (the desktop default, live and installed alike), the installed user shown/preselected so only the password is typed, icons
   and font. Markhor has no greeter of its own yet, so the login box itself
   does not look like the rest of Markhor. Its lock screen does.
 - No Markhor APT repository yet (see above); the desktop updates by `.deb`.

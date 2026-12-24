@@ -1,0 +1,7 @@
+// Markhor OS (0.1.1): automatic SECURITY updates on by default.
+// Package lists refresh daily and unattended-upgrades installs from
+// the Debian security suite only (see 52markhor-unattended-upgrades);
+// feature/point updates still wait for you. To turn this off, set
+// both values to "0". No automatic reboot, ever.
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
