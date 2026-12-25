@@ -1,0 +1,42 @@
+# The build sandbox egress proxy resets uploads after ~408 s at
+# ~2.68 MB/s, so a 1.58 GB ISO cannot be uploaded in one request
+# from there. The ISO is uploaded as two part assets instead; this
+# workflow reassembles them on a GitHub runner, verifies the
+# SHA-256, uploads the whole ISO to the release and deletes the
+# parts. Manual dispatch only.
+name: Reassemble release asset
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag
+        required: true
+        default: v0.1.1
+      filename:
+        description: Final asset filename
+        required: true
+        default: markhor-os-0.1.1-arm64.iso
+      sha256:
+        description: Expected SHA-256 of the reassembled file
+        required: true
+permissions:
+  contents: write
+jobs:
+  reassemble:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download parts, reassemble, verify, upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          FILE: ${{ inputs.filename }}
+          SHA: ${{ inputs.sha256 }}
+        run: |
+          set -euo pipefail
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" \
+            --pattern "$FILE.part*"
+          cat "$FILE".part00 "$FILE".part01 > "$FILE"
+          echo "$SHA  $FILE" | sha256sum -c -
+          gh release upload "$TAG" "$FILE" --repo "$GITHUB_REPOSITORY" --clobber
+          gh release delete-asset "$TAG" "$FILE.part00" --repo "$GITHUB_REPOSITORY" --yes
+          gh release delete-asset "$TAG" "$FILE.part01" --repo "$GITHUB_REPOSITORY" --yes
