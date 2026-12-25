@@ -20,8 +20,10 @@ Interest, Inc.; this project is not affiliated with or endorsed by Debian.
 ## What you get
 
 - Debian stable (the build verifies the current stable codename from the
-  mirror; the 0.1.1 ISO is Debian 13.8 "trixie", Markhor desktop 0.1.4.1), amd64, hybrid ISO that
-  boots on BIOS and UEFI. **Secure Boot must be off to boot the ISO** —
+  mirror; the 0.1.1 ISO is Debian 13.8 "trixie", Markhor desktop 0.1.4.1):
+  amd64 hybrid ISO that boots on BIOS and UEFI, plus an arm64 UEFI-only
+  ISO for virtual machines and UEFI ARM systems (not a Raspberry Pi
+  image). **Secure Boot must be off to boot either ISO** —
   the live GRUB is unsigned. The installed system gets Debian's signed
   shim and GRUB.
 - Markhor as the only desktop: window manager with compositor, menu bar,
@@ -129,7 +131,8 @@ zram plus the kernel page cache do the useful part without a daemon.
   suspend, function keys and firmware quirks are unproven until someone
   runs it on a real machine.
 - Secure Boot must be off to boot the ISO (unsigned live GRUB).
-- amd64 only. X11 only — Markhor is an X11 desktop; there is no Wayland
+- amd64 and arm64 (UEFI) ISOs; no Raspberry Pi image yet, and armhf/i386
+  are desktop-.deb only. X11 only — Markhor is an X11 desktop; there is no Wayland
   session.
 - English-only image: package translations are excluded at build time to
   save a few hundred MB. The installer can set locale, keyboard and
@@ -160,7 +163,9 @@ Markhor `.deb` input (override with `MARKHOR_DEB=/path/to.deb`), applies
 BIOS+UEFI ISO plus checksum and build info to `out/`. Stages are stamped
 and apt downloads are cached in `work/`, so re-runs resume;
 `sudo ./build.sh clean` removes `work/` (guarded: it refuses any path
-outside this repository).
+outside this repository). The arm64 ISO cross-builds with
+`./build-arm64.sh` (debootstrap --foreign + qemu-user binfmt;
+`config/packages-arm64.txt`); see the script header for host tools.
 
 Why not live-build? The first ISO was built on Ubuntu 24.04, whose
 `live-build` package is Ubuntu's old fork (3.0~a57), not Debian's, and

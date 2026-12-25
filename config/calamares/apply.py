@@ -45,6 +45,20 @@ operations:
       - 'calamares'
       - 'calamares-settings-debian'
 """)
+# Debian's signed GRUB binaries carry an embedded prefix of
+# /EFI/debian. With Calamares' default bootloader ID (from
+# bootloaderEntryName, "Markhor_OS") grub-install writes its stub
+# grub.cfg to EFI/Markhor_OS, which the signed binary never reads:
+# firmware fallback boot (and any boot that does not go through the
+# NVRAM entry) drops to a bare grub> prompt. Proven on arm64
+# 2026-12-25 (AAVMF, no persistent vars). Pinning the ID to "debian"
+# puts the stub where the signed GRUB looks; the menu entry itself
+# still says Markhor OS. Honest for a Debian-based system.
+bootloader = cal / "modules/bootloader.conf"
+b = bootloader.read_text()
+if not re.search(r"^efiBootloaderId:", b, flags=re.M):
+    b += '\nefiBootloaderId: "debian"\n'
+    bootloader.write_text(b)
 welcome = cal / "modules/welcome.conf"
 w = re.sub(r"requiredStorage:\s*\d+", "requiredStorage:    12", welcome.read_text())
 welcome.write_text(w)

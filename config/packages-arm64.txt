@@ -1,0 +1,202 @@
+# Markhor OS package list (Debian stable, arm64). One package per line.
+# Justification for every group is in README.md ("What is included and why").
+# The Markhor desktop itself is NOT here: it is the single swappable
+# .deb input to build.sh (MARKHOR_DEB), installed after this list.
+
+# --- kernel / live system / boot ---
+linux-image-arm64
+live-boot
+live-config
+live-config-systemd
+systemd-sysv
+systemd-timesyncd
+dbus
+dbus-user-session
+libpam-systemd
+polkitd
+plymouth
+# grub-pc and grub-efi-amd64 conflict in Debian; the -bin packages
+# plus grub-common let Calamares install either BIOS or UEFI GRUB
+# grub-pc-bin: BIOS only, arm64 is UEFI
+grub-efi-arm64-bin
+grub-common
+grub2-common
+grub-efi-arm64-signed
+shim-signed
+efibootmgr
+os-prober
+
+# --- installer (Qt/KF libraries come with Calamares; no Plasma desktop) ---
+calamares
+calamares-settings-debian
+# Calamares is Qt6; its slideshow QML imports QtQuick.Window, which
+# only the Qt5 modules were satisfying -- the install slideshow was
+# blank white in the first 0.1.1 VM install (session.log: module
+# "QtQuick.Window" is not installed). These two fix it.
+qml6-module-qtquick
+qml6-module-qtquick-window
+cryptsetup
+cryptsetup-initramfs
+lvm2
+
+# --- firmware / microcode (non-free-firmware, see README) ---
+firmware-linux
+firmware-iwlwifi
+firmware-realtek
+firmware-atheros
+firmware-brcm80211
+# firmware-amd-graphics: x86 GPUs
+firmware-sof-signed
+# intel-microcode: x86 only
+# amd64-microcode: x86 only
+
+# --- X11 display stack (Markhor is X11; modesetting + vendor drivers) ---
+xserver-xorg-core
+xserver-xorg-video-all
+xserver-xorg-input-libinput
+xserver-xorg-input-wacom
+xinit
+x11-utils
+x11-xserver-utils
+xinput
+xclip
+libgl1-mesa-dri
+mesa-vulkan-drivers
+mesa-va-drivers
+vainfo
+lightdm
+lightdm-gtk-greeter
+
+# --- desktop plumbing Markhor actually calls ---
+xdg-desktop-portal
+xdg-utils
+xdg-user-dirs
+desktop-file-utils
+xfce4-terminal
+xfconf
+tmux
+zsh
+libnotify-bin
+brightnessctl
+iw
+rfkill
+upower
+udisks2
+gvfs
+accountsservice
+libpam-gnome-keyring
+gnome-keyring
+seahorse
+adwaita-icon-theme
+hicolor-icon-theme
+dconf-service
+fontconfig
+
+# --- security defaults (0.1.1, see README "Security defaults") ---
+# nftables: default-deny incoming (overlay etc/nftables.conf), far
+# lighter than ufw (no Python stack). unattended-upgrades: Debian
+# security updates only, on by default, no automatic reboot.
+# apparmor: explicit so it can never be autoremoved away; Debian's
+# profiles (Firefox etc.) enforce by default. No SSH server, ever:
+# openssh-client below is client only.
+nftables
+unattended-upgrades
+apparmor
+
+# --- network / bluetooth ---
+network-manager
+network-manager-gnome
+wpasupplicant
+bluez
+blueman
+avahi-daemon
+libnss-mdns
+iproute2
+iputils-ping
+bind9-dnsutils
+openssh-client
+ca-certificates
+curl
+wget
+
+# --- audio (PipeWire; pactl/amixer because Markhor probes them) ---
+pipewire
+pipewire-pulse
+pipewire-alsa
+wireplumber
+libspa-0.2-bluetooth
+pulseaudio-utils
+alsa-utils
+alsa-ucm-conf
+pavucontrol
+
+# --- daily-driver apps not already in the Markhor .deb ---
+# Duplicates removed in 0.1.1 (Markhor 0.1.4.1 covers them; associations
+# in overlay etc/xdg/mimeapps.list): Evince and Ristretto -> Markhor
+# Preview (application/pdf, image/*), mpv -> Markhor Player (video/*,
+# ffmpeg/ffplay backend). Mousepad stays: Markhor Notes has no
+# text/plain MimeType and takes no file argument, so plain-text files
+# still need a real editor. The trailing "-" lines stop recommends
+# (Calamares pulls KDE System Settings) re-adding them; Markhor
+# Settings is the only settings app. ImageMagick stays for its CLI
+# (Markhor calls it); build.sh hides its GUI desktop entry.
+firefox-esr
+mousepad
+ffmpeg
+librsvg2-bin
+imagemagick
+poppler-utils
+xarchiver
+zip
+unzip
+7zip
+gparted
+cups
+cups-filters
+system-config-printer
+
+# --- fonts (Inter arrives as a Markhor dependency) ---
+fonts-noto-core
+fonts-noto-color-emoji
+fonts-dejavu
+fonts-liberation
+
+# --- filesystems / disks / hardware tools ---
+e2fsprogs
+dosfstools
+exfatprogs
+ntfs-3g
+btrfs-progs
+xfsprogs
+parted
+usbutils
+pciutils
+lshw
+acpi
+smartmontools
+systemd-zram-generator
+hdparm
+nvme-cli
+
+# --- base userland ---
+sudo
+locales
+console-setup
+keyboard-configuration
+tzdata
+nano
+less
+man-db
+manpages
+bash-completion
+htop
+fastfetch
+git
+gnupg
+apt-utils
+
+# --- explicitly excluded (apt "pkg-" syntax, see above) ---
+systemsettings-
+evince-
+mpv-
+ristretto-

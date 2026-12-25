@@ -231,3 +231,71 @@ the useful part without a daemon.
   (SATA tested), encrypted install, manual partitioning.
 - Boot/RAM figures are TCG emulation on a shared sandbox CPU;
   real-hardware performance is unproven until the owner tests it.
+
+## Markhor OS 0.1.1 arm64 (2026-12-25)
+
+Same 0.1.1 content, added architecture asset (no version bump).
+Image: `markhor-os-0.1.1-arm64.iso`, 1,577,863,168 bytes (1.470 GiB),
+SHA-256 `06150cefcacda806a3da3466f7a2098325bac106fb95425259756b22557d050c`.
+Debian 13.8 trixie arm64, kernel 6.12.122+deb13-arm64, Markhor desktop
+0.1.4.1 (arm64 .deb verified against SHA256SUMS-0.1.4.1), 1,271 live /
+1,184 installed packages. UEFI-only live ISO (El Torito UEFI boot
+image, GRUB arm64-efi standalone BOOTAA64.EFI, isohybrid GPT); there
+is no BIOS equivalent on arm64. Secure Boot must be off to boot the
+ISO (unsigned live GRUB); the installed system gets Debian's signed
+shim and GRUB. This is a generic arm64 UEFI image for virtual
+machines and UEFI ARM systems. It is NOT a Raspberry Pi image and
+claims no Pi, SBC, laptop or Apple silicon support.
+
+Pipeline: debootstrap --foreign arm64 + qemu-user binfmt in a private
+mount namespace (build-arm64.sh), live-boot/live-config, squashfs
+zstd, xorriso. Cross-built on x86_64; every chroot step emulated.
+
+### Proven (QEMU virt + AAVMF, TCG, 4 vCPU cortex-a72, 3 GiB RAM,
+virtio-gpu, virtio-blk disk, demo user Alex only;
+screenshots in ../screenshots/0.1.1-arm64/)
+
+- UEFI live boot to the Markhor desktop, Highlands, 0 failed units,
+  RAM 399 MB at the live desktop (terminal open), only CUPS listening
+  on localhost, markhor 0.1.4.1, aarch64 kernel (01).
+- Full Calamares install to a blank 20 GiB virtio-blk disk,
+  erase-disk: welcome (02), partitions (03), summary with partition
+  bars (300 MiB EFI FAT32 + 13.33 GiB ext4 + 6.37 GiB swap) (04),
+  installing with screenshot slideshow and progress (05), All done
+  (06). One earlier attempt died on host workspace-quota I/O errors
+  and one on a sandbox restart; both were host failures, not image
+  failures, and the install was rerun clean.
+- Installed system booted with the ISO detached through the firmware
+  fallback path (no NVRAM entry): greeter Highlands, Alex preselected,
+  password only, no raw locale code (07), login to the desktop (08),
+  RAM 374 MB (terminal open), 0 failed units, root 3.3 GiB used,
+  AppArmor 111 profiles / 12 enforce, nftables default-deny, only
+  CUPS on localhost, no SSH server, security-only
+  unattended-upgrades, Debian apt sources, clean poweroff.
+
+### Defects found and fixed during arm64 testing
+
+- Installed system dropped to a bare `grub>` prompt on fallback boot:
+  Debian's signed GRUB binaries carry an embedded prefix of
+  /EFI/debian, but Calamares' default bootloader ID (Markhor_OS) put
+  the stub grub.cfg in EFI/Markhor_OS, which the signed binary never
+  reads. config/calamares/apply.py now pins efiBootloaderId to
+  "debian" (menu entry still says Markhor OS); the rebuilt ISO was
+  reinstalled and the installed system booted unaided. This also
+  fixes the same latent fallback issue on amd64 for the next build.
+- The GRUB boot menu renders black on the QEMU virtio-gpu GOP
+  (live and installed; timeout boots the default entry, and the
+  menu is still navigable blind). gfxmode is now pinned
+  1024x768,auto, which did not cure it in this VM. Stated plainly:
+  boot-menu rendering on real ARM firmware is unproven.
+
+### Not proven -- plainly
+
+- Real ARM hardware of any kind: laptops, SBCs, Raspberry Pi
+  (separate experimental image, hardware test required), Apple
+  silicon. Wi-Fi, GPU, sound, suspend, firmware quirks.
+- Secure Boot for the ISO (must be off, by design); apt over the
+  internet; encrypted or manual partitioning; GRUB menu rendering
+  (black in this VM, above).
+- All timings are TCG emulation; the owner's hardware test is the
+  acceptance gate.

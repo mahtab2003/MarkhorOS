@@ -11,9 +11,8 @@ Debian's GPG signatures and package hashes end to end, so the relay
 cannot smuggle anything in. The shipped image points at
 deb.debian.org directly; the relay exists only during the build.
 """
+import subprocess
 import sys
-import urllib.error
-import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 UPSTREAM = "https://deb.debian.org"
@@ -26,23 +25,32 @@ class Relay(BaseHTTPRequestHandler):
         pass
 
     def _fetch(self, body=True):
+        # curl, not urllib: the egress proxy truncates urllib reads
+        # (IncompleteRead) on larger index files; curl retries cleanly.
         url = UPSTREAM + self.path
-        req = urllib.request.Request(url, headers={"User-Agent": "markhor-os-build-relay"})
         for attempt in range(5):
             try:
-                with urllib.request.urlopen(req, timeout=60) as r:
-                    data = r.read() if body else b""
-                    self.send_response(r.status)
-                    self.send_header("Content-Type", r.headers.get("Content-Type", "application/octet-stream"))
-                    self.send_header("Content-Length", str(len(data) if body else int(r.headers.get("Content-Length", 0))))
-                    if r.headers.get("Last-Modified"):
-                        self.send_header("Last-Modified", r.headers["Last-Modified"])
+                r = subprocess.run(
+                    ["curl", "-fsSL", "--retry", "3", "-A",
+                     "markhor-os-build-relay", url],
+                    capture_output=True, timeout=300)
+                if r.returncode == 0:
+                    data = r.stdout if body else b""
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/octet-stream")
+                    self.send_header("Content-Length",
+                                     str(len(data) if body else len(r.stdout)))
                     self.end_headers()
                     if body:
                         self.wfile.write(data)
                     return
-            except urllib.error.HTTPError as e:
-                self.send_response(e.code); self.send_header("Content-Length", "0"); self.end_headers(); return
+                if r.returncode == 22:  # HTTP error, e.g. 404
+                    self.send_response(404)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+                print(f"relay try {attempt}: {url}: curl rc={r.returncode}",
+                      file=sys.stderr)
             except Exception as e:
                 print(f"relay try {attempt}: {url}: {e}", file=sys.stderr)
         try:
