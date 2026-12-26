@@ -30,7 +30,60 @@ for module in ("sources-media", "bootloader-config",
                "sources-media-unmount", "sources-final"):
     text = re.sub(rf"^  - {module}\n", "", text, flags=re.M)
 text = text.replace("branding: debian", "branding: markhor")
+# Point of no return gets an explicit confirmation on top of the
+# summary page: erase/alongside/manual all rewrite partition tables.
+text = text.replace("prompt-install: false", "prompt-install: true")
 settings.write_text(text)
+
+# Partitioning design (P0 stage 3, 2026-12-26). Debian's settings ship
+# no partition.conf, so Calamares defaults applied -- including
+# luksGeneration defaulting to LUKS1 (the module logs exactly that)
+# and an automated encrypted layout with /boot inside the LUKS root,
+# which forces GRUB cryptodisk unlocking (LUKS2/Argon2id is not
+# unlockable by GRUB). Pin the Debian-installer-standard layout
+# instead: unencrypted ESP + unencrypted /boot + LUKS2 root, so the
+# signed GRUB reads the kernel from /boot and the passphrase prompt
+# is Plymouth/cryptsetup-initramfs in the initramfs. No keyfile is
+# created for this layout (luksbootkeyfile skips unencrypted /boot;
+# fstab writes crypttab password "none" for root), so nothing that
+# can unlock the disk sits on the unencrypted partitions. Swap keeps
+# the previous default choice (small swap partition; zram is also
+# shipped) and is encrypted with the system when encryption is on.
+# Manual partitioning stays available for dual-boot layouts the
+# automated choices cannot express.
+(cal / "modules/partition.conf").write_text("""---
+efiSystemPartition: "/boot/efi"
+efiSystemPartitionSize: 300MiB
+efiSystemPartitionName: "EFI system partition"
+defaultFileSystemType: "ext4"
+allowManualPartitioning: true
+initialPartitioningChoice: none
+initialSwapChoice: small
+userSwapChoices:
+    - none
+    - small
+    - suspend
+    - file
+enableLuksAutomatedPartitioning: true
+luksGeneration: luks2
+partitionLayout:
+    - name: "boot"
+      filesystem: "ext4"
+      mountPoint: "/boot"
+      size: 1024MiB
+      minSize: 512MiB
+      maxSize: 1024MiB
+      # Without this the automated-encryption checkbox encrypts
+      # /boot too (proven in QEMU 2026-12-26: boot showed LUKS2),
+      # which puts us back on GRUB cryptodisk. noEncrypt is a
+      # layout-entry key, not a feature (features: [noEncrypt]
+      # was tried first and silently ignored).
+      noEncrypt: true
+    - name: "root"
+      filesystem: "ext4"
+      mountPoint: "/"
+      size: 100%
+""")
 
 (cal / "modules/packages.conf").write_text("""---
 backend: apt

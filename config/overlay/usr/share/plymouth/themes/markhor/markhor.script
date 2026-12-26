@@ -67,3 +67,39 @@ fun message_callback(text) {
     message.sprite.SetImage(Image.Text(text, 1, 1, 1));
 }
 Plymouth.SetMessageFunction(message_callback);
+
+# LUKS unlock prompt (P0 stage 3): without a display-password
+# callback the encrypted-root passphrase prompt is invisible and
+# the user types blind (proven in QEMU 2026-12-26: wrong-passphrase
+# error showed via the message callback, but no prompt or bullets
+# ever rendered). Show the prompt text Plymouth passes in, with one
+# bullet per typed character, under the progress line.
+prompt.sprite = Sprite();
+prompt.sprite.SetPosition(0, 0, 100);
+bullets.sprite = Sprite();
+bullets.sprite.SetPosition(0, 0, 100);
+fun display_password_callback(prompt_text, bullet_count) {
+    prompt.image = Image.Text(prompt_text, 1, 1, 1);
+    prompt.sprite.SetImage(prompt.image);
+    prompt.sprite.SetPosition(
+        Window.GetX() + Window.GetWidth() / 2 - prompt.image.GetWidth() / 2,
+        bar.y + 44, 100);
+    bullet_text = "";
+    i = 0;
+    while (i < bullet_count) {
+        bullet_text = bullet_text + "*";
+        i++;
+    }
+    bullets.image = Image.Text(bullet_text, 1, 1, 1);
+    bullets.sprite.SetImage(bullets.image);
+    bullets.sprite.SetPosition(
+        Window.GetX() + Window.GetWidth() / 2 - bullets.image.GetWidth() / 2,
+        bar.y + 68, 100);
+}
+Plymouth.SetDisplayPasswordFunction(display_password_callback);
+
+fun display_normal_callback() {
+    prompt.sprite.SetImage(Image.Text("", 1, 1, 1));
+    bullets.sprite.SetImage(Image.Text("", 1, 1, 1));
+}
+Plymouth.SetDisplayNormalFunction(display_normal_callback);

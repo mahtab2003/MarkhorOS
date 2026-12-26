@@ -145,6 +145,14 @@ zram plus the kernel page cache do the useful part without a daemon.
   architectures but unproven on real firmware, and the UEFI GRUB menu
   renders black in our QEMU tests (timeout boots the default entry;
   Plymouth and the desktop render normally).
+- **Back up before installing; erase-disk deletes everything on the
+  chosen disk.** Encrypted (LUKS2, unencrypted ESP + /boot, like
+  Debian's guided encrypted layout) and manual dual-boot installs
+  are QEMU-proven on amd64 in the unreleased 0.1.2-dev builders only
+  (see `docs/TESTING.md`) — **not** in the published 0.1.1 ISOs, not
+  on real hardware, and **Windows dual-boot is not proven** (no
+  NTFS/BitLocker test). If you lose an encryption passphrase, the
+  data is unrecoverable; there is no reset.
 - amd64 and arm64 (UEFI) ISOs; no Raspberry Pi image yet, and armhf/i386
   are desktop-.deb only. X11 only — Markhor is an X11 desktop; there is no Wayland
   session.

@@ -149,6 +149,22 @@ something is broken live, it will be broken installed.
 > in this release — do not test them on a disk holding an operating
 > system or data you need. If you test them at all, use a disk you can
 > afford to wipe completely, and say so in your report.
+>
+> Status since 0.1.1 (unreleased 0.1.2-dev builders, QEMU amd64 only,
+> see `docs/TESTING.md`): LUKS2 erase-disk install with unencrypted
+> ESP + /boot and a visible Plymouth unlock prompt, and manual
+> dual-boot into free space reusing an existing ESP, are proven in a
+> VM against a marker fixture. That is **not** proof on real
+> hardware and **not** Windows dual-boot: NTFS resizing, BitLocker
+> and Windows Boot Manager are untested. If you ever dual-boot with
+> Windows on a spare disk: shrink the Windows partition from inside
+> Windows first, save your BitLocker recovery key somewhere off the
+> machine (and expect BitLocker to ask for it after boot changes),
+> turn off Fast Startup, and back up first. Encrypted installs:
+> losing the passphrase means losing the data — no reset exists.
+> Secure Boot interaction: published 0.1.1 needs Secure Boot off;
+> the dev signed chain boots and installs with Secure Boot on in
+> QEMU, unproven on real firmware.
 
 The installer is Calamares: "Install Markhor OS" in the live session.
 After installing, remove the stick and boot the installed system; that

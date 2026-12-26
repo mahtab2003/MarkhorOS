@@ -385,3 +385,119 @@ shim, and the kernel then runs in lockdown (below).
   0.1.1 and previously booted in QEMU without Secure Boot).
 - The published 0.1.1 ISOs still require Secure Boot off. This
   section describes unreleased dev images only.
+
+## LUKS + dual-boot installer — 0.1.2-dev (2026-12-26, NOT a release)
+
+Internal amd64 test ISO rebuilt from the 0.1.1 rootfs (branding still
+says 0.1.1) with the stage-2 signed chain plus this stage's installer
+config; final ISO SHA-256
+`13eb06a54faa287f94127b5619eafbd40b08096312927f9f6954ae1433eb5ee3`
+(squashfs zstd level 3 for test speed, release uses 15). QEMU q35,
+SMM, OVMF secboot + Microsoft vars (Secure Boot ON), TCG. Nothing
+here is in the published 0.1.1 ISOs; do not claim otherwise.
+
+### Design (config/calamares/apply.py, shared by both builders)
+
+Debian-installer-standard encrypted layout, pinned in an explicit
+Calamares `partition.conf` (Debian's settings ship none, so defaults
+applied before — see defects): unencrypted ESP 300 MiB FAT32 at
+/boot/efi, **unencrypted /boot 1024 MiB ext4**, **LUKS2 root** ext4,
+swap choice default "small" (LUKS2 swap partition when encryption is
+on; zram is also shipped). Signed GRUB reads kernel/initrd from
+/boot; the passphrase prompt is Plymouth + cryptsetup-initramfs.
+No keyfile is created for this layout (luksbootkeyfile skips
+unencrypted /boot; crypttab root entry password is `none`), so
+nothing unlock-capable sits on the unencrypted partitions. Trade-off,
+same as Debian d-i guided encrypted: /boot is not encrypted, so
+kernel/initrd integrity rests on the Secure Boot signed chain, not
+on LUKS. `prompt-install: true` now puts an explicit "You will not
+be able to undo these changes" confirmation after the summary.
+os-prober stays enabled in the installed system
+(`GRUB_DISABLE_OS_PROBER=false`, already shipped): note it probes
+(and mounts read-only) other partitions at grub-mkconfig time.
+Packages verified in both rootfs package lists: cryptsetup,
+cryptsetup-initramfs, lvm2, os-prober (identical except arch lines).
+
+### Proven in QEMU amd64 (screenshots in ../screenshots/0.1.2-dev/)
+
+- Erase-disk + Encrypt on a blank 24 GiB disk: installer After-bar
+  ESP 300 MiB FAT32, boot 1.00 GiB ext4, root 20.33 GiB LUKS2, swap
+  2.37 GiB LUKS2 (amd64-luks-partitions.png, amd64-luks-summary.png);
+  install completed "All done" (amd64-luks-install-done.png),
+  12:34–13:21 UTC under TCG.
+- Installed boot with Secure Boot on: wrong passphrase refused
+  ("cryptsetup failed, bad password or options?",
+  amd64-luks-wrong-passphrase.png), correct demo passphrase unlocks,
+  LightDM greeter for Alex, login works, 0 failed units,
+  `mokutil --sb-state` = SecureBoot enabled.
+- In-guest verification: lsblk shows sda1 vfat /boot/efi, sda2 ext4
+  /boot, sda3 crypto_LUKS v2 -> ext4 /, sda4 crypto_LUKS v2 -> swap
+  [SWAP], zram0 [SWAP]; `cryptsetup status` LUKS2 aes-xts-plain64
+  512-bit for root and swap; luksDump Version 2, PBKDF argon2id;
+  /etc/crypttab root `none`, swap `none luks,discard,keyscript=/bin/cat`;
+  no /crypto_keyfile.bin; ESP has EFI/debian + EFI/boot.
+- Swap unlocks without a second typing (systemd-cryptsetup uses the
+  passphrase cached in the kernel keyring; swap active). Cosmetic
+  wart: initramfs prints "maximum number of tries exceeded" for the
+  resume (swap) device on every boot; boot continues and swap still
+  activates. Hibernation/resume from encrypted swap is NOT proven
+  (and is restricted under Secure Boot kernel lockdown).
+- Dual-boot fixture (36 GiB disk: 512 MiB ESP labelled OTHERESP with
+  EFI/OtherOS/grubx64.efi + marker.txt, 12 GiB ext4 OTHEROS with
+  marker files, 23.5 GiB free): Calamares offered Replace / Erase /
+  Manual — **no "Install alongside"** for this fixture (no detected
+  OS), so the manual path was proven: new /boot 1 GiB ext4 + root
+  22.5 GiB ext4 in the free space, existing ESP reused as /boot/efi
+  with Content=Keep (amd64-dualboot-options.png,
+  amd64-dualboot-manual-layout.png, amd64-dualboot-summary.png).
+  Install completed (14:37–15:21 UTC TCG), installed system boots
+  with Secure Boot on to the Alex greeter
+  (amd64-dualboot-greeter.png), 0 failed units.
+- Preservation verified in the installed system: OTHEROS marker and
+  precious.txt intact, EFI/OtherOS/grubx64.efi + marker.txt intact,
+  EFI/debian/{shimx64,grubx64,mmx64,fbx64}.efi added alongside.
+  GRUB menu has only the Markhor entry: os-prober is enabled but did
+  not detect the fixture (marker ext4, no os-release), so no
+  other-OS entry was generated. UEFI GRUB menu still renders black
+  in QEMU (stage-2 stated limit); timeout boots the default.
+- arm64: config parity only. apply.py run against the arm64 chroot
+  produces a byte-identical partition.conf; package lists match.
+  arm64 LUKS/dual-boot install was NOT run (TCG time/quota):
+  amd64-proven, arm64 config-identical unproven.
+
+### Defects found and fixed during LUKS/dual-boot testing
+
+- Calamares defaults were unsafe for encryption: `luksGeneration`
+  defaults to **LUKS1** (module logs exactly that) and the automated
+  encrypted layout put /boot inside the LUKS root, forcing GRUB
+  cryptodisk unlock — which cannot do LUKS2/Argon2id. Fixed by the
+  explicit partition.conf above. First attempt with
+  `features: [noEncrypt]` on the /boot entry was silently ignored
+  (/boot showed LUKS2 in the installer); `noEncrypt: true` is a
+  layout-entry key, not a feature.
+- The Plymouth theme had no display-password callback, so the LUKS
+  prompt was invisible and the passphrase was typed blind (only the
+  wrong-passphrase error rendered, via the message callback). Theme
+  now renders prompt + bullets
+  (amd64-luks-unlock-prompt.png, amd64-luks-unlock-bullets.png;
+  proven by applying the fixed theme to the installed system,
+  update-initramfs, reboot — the rebuilt ISO's squashfs was verified
+  to contain the identical fixed theme and partition.conf, but a
+  fresh encrypted install from that exact ISO was not re-run).
+- Two install attempts died from host workspace-quota exhaustion
+  mid-unpack/initramfs (guest I/O errors), not from installer bugs;
+  the successful runs used VM disks on scratch space. Recorded so
+  the failure mode is not mistaken for a Calamares defect.
+
+### Not proven -- plainly
+
+- **Windows dual-boot is NOT proven.** The fixture is a marker
+  ext4 + dummy ESP entry, not Windows: no NTFS resize, no BitLocker,
+  no Windows Boot Manager entry, no Fast Startup interaction.
+- Real hardware/firmware, BIOS-mode encrypted install, arm64
+  encrypted/dual-boot install, hibernation/resume, alongside
+  install against a detected real OS, os-prober entry generation
+  for a real other OS.
+- The published 0.1.1 ISOs do not have this layout or prompt fix;
+  encrypted/dual-boot installs from 0.1.1 remain unproven and
+  warned against. This section is unreleased dev only.
