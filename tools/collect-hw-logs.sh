@@ -157,6 +157,14 @@ note "Network interfaces (state only, no MAC/IP addresses)"
 
 section "NetworkManager device states" \
     nmcli -t -f DEVICE,TYPE,STATE device status
+# Connection types/counts only -- names could identify a VPN
+# provider or employer, so they are never collected.
+section "NetworkManager connection types (counts, no names)" \
+    sh -c "nmcli -t -f TYPE connection show 2>/dev/null | sort | uniq -c"
+section "Firewall state (firewalld)" firewall-cmd --state
+section "Firewall default zone (firewalld)" firewall-cmd --list-all
+section "DNS resolver status (systemd-resolved, IPs redacted)" \
+    resolvectl status
 section "Radio kill switches" rfkill list
 section "Bluetooth controller" bluetoothctl show
 

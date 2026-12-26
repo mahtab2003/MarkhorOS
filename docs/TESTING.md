@@ -626,3 +626,161 @@ Microsoft vars, q35/SMM, virtio-vga + virtio-net, TCG:
   suspend/resume with the new daemons (stage 7).
 - The published 0.1.1 ISOs do not have any of this; unreleased dev
   only.
+
+## Networking/VPN/firewall GUI — 0.1.2-dev (2026-12-26, NOT a release)
+
+Stage 5. Desktop audit first (read-only, ~/workspace/nxdesk-rebuild):
+Markhor Settings has a Network page (Wi-Fi toggle/scan/connect with
+password, saved connections + forget, VPN list with
+connect/disconnect/forget, connection details, hotspot, proxy) and
+the panel/Control Hub have Wi-Fi tiles, all via `nmcli`. **Desktop
+gaps, exactly:** no firewall page or control anywhere (grep of
+crates/: no firewall/nftables/ufw/firewalld UI), no VPN import UI
+(the page itself says to use `nmcli connection import`), no
+DNS-over-TLS/MAC-randomisation/captive-portal controls. OS-side UX
+is therefore the Firewall app (`firewall-config`) and Advanced
+Network Configuration (`nm-connection-editor`, already shipped)
+until Settings grows those pages; the OS repo does not edit the
+desktop.
+
+### Stack chosen, and why
+
+- **Firewall: firewalld 2.3.1 (nftables backend) + firewall-config
+  GUI**, replacing the static 0.1.1 `/etc/nftables.conf` with the
+  same posture (overlay `etc/firewalld/zones/public.xml`: default
+  zone public, target DROP, only mdns + dhcpv6-client open, no
+  forwarding/masquerade; Debian's stock public zone also opens SSH,
+  ours does not — no SSH server ships). Chosen over ufw+gufw
+  (iptables-nft chains that a stray `nft flush ruleset` silently
+  wipes — two firewall systems in one image) and over a hand-rolled
+  GUI + privileged helper (security-sensitive code reinventing what
+  firewalld already audits; polkit, permanent/runtime, service
+  catalogue and NM zone binding come free). `nftables.service` is
+  masked by both builders so its flush-ruleset unit can never wipe
+  firewalld's table. Python3/GTK/dbus were already in the image.
+- **VPN: WireGuard (native NM + wireguard-tools), OpenVPN and
+  OpenConnect NM plugins**, OpenVPN GNOME editor. Deliberately not
+  shipped: PPTP (MS-CHAPv2/MPPE broken), vpnc (IKEv1 aggressive,
+  weak), L2TP/IKEv2-strongSwan (apt-installable), and
+  network-manager-openconnect-gnome — it hard-depends on
+  libwebkit2gtk (~97 MB installed plus gstreamer recommends) for
+  its SSO webview; measured first build attempt +112 packages /
+  +287 MB for the whole stage set with it, so the plugin + nmcli
+  ship and the SSO GUI is one apt install. Exclusion lines in the
+  package lists keep recommends from re-adding it.
+- **DNS: systemd-resolved + libnss-resolve**, NM
+  `dns=systemd-resolved` (overlay conf.d — without it NM's
+  per-connection dns-over-tls property silently does nothing),
+  opportunistic DNS-over-TLS + DNSSEC allow-downgrade, LLMNR off,
+  resolved mDNS off (Avahi owns .local), no third-party FallbackDNS.
+  Strict DoT is per-connection opt-in, documented in the in-OS
+  guide. `/etc/resolv.conf` is now the resolved stub symlink.
+- **MAC randomisation:** scan randomisation is NM default (except
+  Debian's wl/eagle_sdio exclusion); saved Wi-Fi networks get
+  `wifi.cloned-mac-address=stable` (per-network private address,
+  opt-out documented); Ethernet keeps the hardware MAC. NM
+  connectivity checking stays off (privacy); Firefox captive-portal
+  detection is the portal path, documented.
+- In-OS guide: `/usr/share/markhor-os/networking-vpn-firewall.md`.
+  collect-hw-logs.sh gained firewall state/zone, resolver status
+  and NM connection-type counts (no names; IPs redacted as before),
+  re-run in the build sandbox: sections degrade gracefully.
+
+### Size (measured)
+
+amd64: 1,347 -> 1,389 packages (+42 net), ISO 1,680,945,152 ->
+1,688,680,448 bytes (+7.7 MB), squashfs 1,484,713,984 ->
+1,492,447,232 bytes. arm64: 1,319 -> 1,389 packages (+70; the
+arm64 rootfs lacked more of the dependency closure), ISO
+1,605,988,352 -> 1,619,130,368 bytes (+13.1 MB), squashfs
+1,419,403,264 bytes. Package parity between arches verified from
+both manifests: only arch-expected differences.
+
+### Defects found by the VM test, fixed
+
+1. First dev ISO: firewalld started in **FAILED state** and fell
+   back to the stock public zone (SSH open in the zone, forwarding
+   on) — the overlay zone XML contained `--` inside XML comments,
+   which is not well-formed. Fixed the comments; both builders now
+   parse the zone XML host-side and fail the build if it is invalid.
+2. First dev ISO: systemd-resolved ignored the overlay drop-in
+   (LLMNR/mDNS on, no DoT) — overlay files arrived 0660 from the
+   build workspace and resolved (unprivileged user) could not read
+   its config. Builders now `chmod a+r` every overlay file.
+
+### Proven in QEMU amd64 (screenshots in ../screenshots/0.1.2-dev/)
+
+Rebuilt dev ISO `markhor-os-0.1.2-dev-amd64.iso`, 1,688,680,448
+bytes, SHA-256
+`12172ddc13ce98e47ae994d9016863cbdb5cc9044af9ab7893ea7c1c663eb87e`.
+OVMF secboot + Microsoft vars, q35/SMM, virtio-vga + virtio-net,
+TCG, user networking:
+
+- Live desktop (amd64-network-live-desktop.png), SecureBoot
+  enabled, lockdown integrity, 0 failed units.
+- `nmcli device`: enp0s2 ethernet connected (DHCP 10.0.2.15);
+  NM print-config shows `dns=systemd-resolved` and
+  `wifi.cloned-mac-address=stable`.
+- `resolvectl status`: stub mode, Protocols `-LLMNR -mDNS
+  DNSOverTLS=opportunistic DNSSEC=allow-downgrade`, NM-pushed DNS
+  servers on the link. **Actual DNS resolution could not be proven
+  in this sandbox:** guest UDP/53 egress is blocked (dig to the
+  slirp resolver, to 1.1.1.1 and to a fixture DNS server on the
+  host all return network-unreachable/timeout, with firewalld
+  running or stopped and DoT/DNSSEC on or off) — the same
+  no-proven-egress limit as earlier stages, not a config result.
+  Opportunistic fallback against a working plain-DNS server and
+  strict DoT remain unproven.
+- `firewall-cmd --state` running; `--list-all`: public (default,
+  active), target DROP, services dhcpv6-client mdns, forward no,
+  masquerade no. `ss -tlnp`: no external TCP listener (CUPS and
+  DNS stub loopback only); UDP mDNS 5353 + ephemeral only, LLMNR
+  5355 gone.
+- Permanent rule via the GUI's own backend CLI
+  (`firewall-cmd --permanent --add-service=http`, `--reload`):
+  services become `dhcpv6-client http mdns`, `tcp dport 80 accept`
+  in `nft list ruleset`, and the permanent zone file on disk
+  carries the http service (live+config persistence proof; an
+  installed-system reboot persistence test was not run).
+- Firewall GUI opens on the desktop, Default Zone: public,
+  connections listed incl. the WireGuard fixture
+  (amd64-firewall-gui.png). Changing rules in the GUI asks polkit;
+  the GUI click-path itself was not automated.
+- VPN fixture imports (dummy TEST-NET-3 endpoints, no real
+  server/credentials): `nmcli connection import type wireguard`
+  and `type openvpn` both succeed; connections list as wireguard +
+  vpn; nmconnection files are root-only 0600; both appear in
+  Advanced Network Configuration (amd64-vpn-connections-gui.png).
+  WireGuard private key is in the root-only nmconnection file
+  (private-key-flags 0; agent-owned keyring storage documented,
+  not set by default). OpenVPN password-flags set to agent-owned
+  (1) and the dummy password is NOT in any nmconnection file, but
+  **keyring storage itself is unproven**: `secret-tool store`
+  timed out in the live session (autologin keyring starts locked;
+  the unlock prompt appeared on the desktop and accepted the live
+  password, store still hung with no prompt rendered). Installed
+  system with a real login keyring needs its own test — flagged
+  for the security-page stage.
+
+- arm64 rebuilt and booted too: `markhor-os-0.1.2-dev-arm64.iso`,
+  1,619,130,368 bytes, SHA-256
+  `87cea373aa6594828b193677875cead97c7f75dc7965e87230e2c300d240c610`.
+  QEMU virt/cortex-a72, AAVMF secboot + Microsoft vars: live
+  desktop (arm64-network-live-desktop.png), SecureBoot enabled,
+  0 failed units, ethernet connected, resolvectl shows the same
+  DoT-opportunistic/DNSSEC/LLMNR-off config, firewalld running
+  with target DROP and mdns+dhcpv6-client, permanent http service
+  add + reload succeeds, no external TCP listener, both VPN
+  fixture imports succeed with 0600 nmconnection files.
+
+### Not proven -- plainly
+
+- **No real Wi-Fi, VPN server, captive portal or DNS server has
+  run this image.** Fixture imports prove NM connection objects,
+  not tunnels. Hotspot internet sharing (needs forwarding +
+  masquerade enabled in the Firewall app) is untested.
+- DNS resolution/DoT fallback/strict DoT (sandbox egress, above),
+  keyring secret storage (above), GUI click-path rule change,
+  installed-reboot firewall persistence, OpenConnect against a
+  real gateway (plugin present, no fixture import format exists).
+- The published 0.1.1 ISOs have none of this; unreleased dev only.

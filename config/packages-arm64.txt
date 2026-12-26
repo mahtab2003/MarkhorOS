@@ -131,13 +131,27 @@ hicolor-icon-theme
 dconf-service
 fontconfig
 
-# --- security defaults (0.1.1, see README "Security defaults") ---
-# nftables: default-deny incoming (overlay etc/nftables.conf), far
-# lighter than ufw (no Python stack). unattended-upgrades: Debian
-# security updates only, on by default, no automatic reboot.
+# --- security defaults (see README "Security defaults") ---
+# Stage 5 (0.1.2-dev): firewalld on its nftables backend replaces
+# the static 0.1.1 nftables.conf (same default-drop incoming, see
+# overlay etc/firewalld/zones/public.xml) because Markhor Settings
+# has no firewall page and users need a GUI that can open a port
+# without hand-editing nft rules: firewall-config is that GUI,
+# polkit-gated, permanent rules in /etc/firewalld. Chosen over
+# ufw+gufw (iptables-nft chains that a stray `nft flush ruleset`
+# silently wipes; two firewall systems in one image) and over a
+# hand-rolled GUI+privileged helper (security-sensitive code to
+# reinvent what firewalld already audits). Python3/GTK/dbus were
+# already in the image, so the marginal cost is small (measured in
+# docs/TESTING.md stage 5). nftables stays as firewalld's backend;
+# nftables.service is masked by the builders so its flush-ruleset
+# unit can never wipe firewalld's table. unattended-upgrades:
+# Debian security updates only, on by default, no automatic reboot.
 # apparmor: explicit so it can never be autoremoved away; Debian's
 # profiles (Firefox etc.) enforce by default. No SSH server, ever:
 # openssh-client below is client only.
+firewalld
+firewall-config
 nftables
 unattended-upgrades
 apparmor
@@ -146,6 +160,39 @@ apparmor
 network-manager
 network-manager-gnome
 wpasupplicant
+# Stage 5 VPN (0.1.2-dev): OpenVPN + OpenConnect (Cisco AnyConnect/
+# GlobalProtect-style) NetworkManager plugins; OpenVPN gets its
+# GNOME editor (nm-connection-editor import/edit GUI; Markhor
+# Settings lists and connects VPNs but has no import UI -- desktop
+# gap, docs/TESTING.md). network-manager-openconnect-gnome is
+# deliberately NOT shipped: it hard-depends on libwebkit2gtk
+# (~97 MB installed, plus gstreamer recommends) for its SSO
+# webview -- measured +112 packages/+287 MB for the whole stage-5
+# set with it. The OpenConnect plugin + nmcli creation still work;
+# organisations needing the SSO GUI can apt install it. WireGuard
+# is native to NetworkManager;
+# wireguard-tools adds wg/wg-quick for config-file users.
+# Deliberately NOT shipped: network-manager-pptp (MS-CHAPv2/MPPE
+# are broken cryptography) and network-manager-vpnc (IKEv1
+# aggressive mode, weak) -- apt can add them for legacy networks,
+# with eyes open. L2TP/IPsec and IKEv2 (strongSwan) are likewise
+# apt-installable, not preinstalled (stack size vs. audience).
+# systemd-resolved: NetworkManager dns=systemd-resolved (overlay
+# conf.d) so DNS-over-TLS actually works -- NM's per-connection
+# dns-over-tls property is a no-op without resolved. Default is
+# opportunistic DoT with plain fallback (captive portals and
+# DHCP-only DNS keep working); strict is per-connection opt-in.
+# libnss-resolve routes NSS through resolved; Avahi keeps mDNS
+# (resolved MulticastDNS=no in overlay, no 5353 fight).
+# libsecret-tools: secret-tool, so users can inspect the keyring
+# entries NetworkManager's secret agent stores VPN passwords in.
+network-manager-openvpn
+network-manager-openvpn-gnome
+network-manager-openconnect
+wireguard-tools
+systemd-resolved
+libnss-resolve
+libsecret-tools
 bluez
 blueman
 avahi-daemon
@@ -263,6 +310,8 @@ apt-utils
 
 # --- explicitly excluded (apt "pkg-" syntax, see above) ---
 systemsettings-
+network-manager-openconnect-gnome-
+libwebkit2gtk-4.1-0-
 evince-
 mpv-
 ristretto-

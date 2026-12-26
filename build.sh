@@ -237,6 +237,11 @@ fi
 # ================= stage 4: configure =================
 log "configuring system"
 # static overlay (os-release, LightDM, live setup, Plymouth, skel...)
+# Stage 5: the firewalld zone file must be well-formed XML (a
+# double hyphen inside an XML comment once made firewalld start in
+# FAILED state with the stock zone; docs/TESTING.md stage 5).
+python3 -c "import xml.etree.ElementTree as ET; ET.parse('$REPO/config/overlay/etc/firewalld/zones/public.xml')" \
+    || die "config/overlay/etc/firewalld/zones/public.xml is not well-formed XML"
 cp -a "$REPO/config/overlay/." "$CHROOT/"
 # The overlay must not inherit build-host directory modes (a sandbox
 # workspace can be 2770, which would lock LightDM out of its own config)
@@ -244,6 +249,12 @@ cp -a "$REPO/config/overlay/." "$CHROOT/"
     chmod 755 "$CHROOT/$d"
 done
 chmod 755 "$CHROOT/usr/share/markhor-os" 2>/dev/null || true
+# Overlay files must be world-readable: the build workspace can hand
+# them over 0660, and daemons that drop privileges (systemd-resolved
+# reading its drop-in) then silently ignore our config (stage 5).
+( cd "$REPO/config/overlay" && find . -type f -print ) | while read -r f; do
+    chmod a+r "$CHROOT/$f"
+done
 # Core directories are always 755, whatever umask the build host had
 for d in etc usr usr/lib usr/share usr/bin usr/sbin var var/lib var/cache \
          var/log home opt srv mnt media boot; do
@@ -306,8 +317,15 @@ in_chroot '
     echo Etc/UTC > /etc/timezone
     # services: display manager, network, bluetooth, time; cups and
     # avahi stay socket/dbus activated where Debian puts them.
-    # 0.1.1 security/fast audit: nftables firewall (default-deny
-    # incoming, overlay etc/nftables.conf) and AppArmor on;
+    # Stage 5: firewalld (nftables backend, overlay
+    # etc/firewalld/zones/public.xml = default-drop incoming, same
+    # posture as the 0.1.1 static nftables.conf it replaces) and
+    # systemd-resolved (NetworkManager dns=systemd-resolved, so
+    # DNS-over-TLS is real) on; AppArmor on. nftables.service is
+    # MASKED: its unit runs `nft flush ruleset`, which would wipe
+    # the firewalld table -- two firewall managers is how a firewall
+    # silently ends up off. The old static ruleset file is removed
+    # so a reused rootfs cannot resurrect it.
     # unattended-upgrades runs from the apt-daily timers (security
     # suite only, overlay apt.conf.d). cups-browsed (legacy UDP-631
     # printer browsing; driverless discovery is Avahi/mDNS, which the
@@ -317,14 +335,23 @@ in_chroot '
     # deliberately NOT shipped: it spends RAM to guess at launches,
     # zram + the page cache do the useful part for free.
     systemctl enable lightdm NetworkManager bluetooth systemd-timesyncd \
-        nftables apparmor markhor-live-setup.service >/dev/null 2>&1 || true
+        firewalld systemd-resolved apparmor \
+        markhor-live-setup.service >/dev/null 2>&1 || true
+    systemctl mask nftables.service >/dev/null 2>&1 || true
+    rm -f /etc/nftables.conf
     systemctl disable cups-browsed nvmefc-boot-connections \
         nvmf-autoconnect >/dev/null 2>&1 || true
-    # the shipped firewall ruleset must at least parse (in a sandbox
-    # without netlink permission this check cannot run; the VM test
-    # then proves it via nftables.service + nft list ruleset)
-    nft -c -f /etc/nftables.conf || \
-        echo WARNING: nft -c could not run here, ruleset unparsed at build time
+    # NSS through resolved (libnss-resolve), keeping Avahi mDNS
+    # first for .local; idempotent for reused rootfs.
+    if ! grep -qE "^hosts:.*resolve" /etc/nsswitch.conf; then
+        sed -i "s/^hosts:.*/hosts:          files mdns4_minimal [NOTFOUND=return] resolve [!UNAVAIL=return] dns/" \
+            /etc/nsswitch.conf
+    fi
+    # the shipped firewalld config must at least parse offline (in a
+    # sandbox this may not run; the VM test then proves it via
+    # firewalld.service + firewall-cmd --list-all + nft list ruleset)
+    firewalld --check-config >/dev/null 2>&1 || \
+        echo WARNING: firewalld --check-config could not run here, config unparsed at build time
     # unattended-upgrades: apt.conf.d lists ACCUMULATE across files,
     # so the overlay 52markhor file alone cannot narrow the Debian
     # default Origins-Pattern (which also takes the stable suite).
@@ -358,10 +385,11 @@ in_chroot '
     rm -f /usr/sbin/policy-rc.d /etc/resolv.conf
     ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf 2>/dev/null || true
 '
-# NetworkManager writes resolv.conf itself on a normal Debian desktop;
-# a dangling systemd-resolved symlink would break DNS. Leave it absent.
+# Stage 5: /etc/resolv.conf is the systemd-resolved stub symlink
+# (NetworkManager dns=systemd-resolved, overlay conf.d). The stub
+# file itself is created by resolved at boot; the symlink ships.
 rm -f "$CHROOT/etc/resolv.conf"
-touch "$CHROOT/etc/resolv.conf"
+ln -sf /run/systemd/resolve/stub-resolv.conf "$CHROOT/etc/resolv.conf"
 
 # shipped system always talks to the real Debian mirrors
 write_sources "$MIRROR" "$SECURITY_MIRROR"

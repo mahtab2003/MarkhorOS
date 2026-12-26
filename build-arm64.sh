@@ -209,9 +209,20 @@ if [ "$INSTALLED" != "$MARKHOR_VERSION" ]; then
 fi
 # ================= stage 4: configure (mirrors build.sh) ==============
 log "configuring system"
+# Stage 5: the firewalld zone file must be well-formed XML (a
+# double hyphen inside an XML comment once made firewalld start in
+# FAILED state with the stock zone; docs/TESTING.md stage 5).
+python3 -c "import xml.etree.ElementTree as ET; ET.parse('$REPO/config/overlay/etc/firewalld/zones/public.xml')" \
+    || die "config/overlay/etc/firewalld/zones/public.xml is not well-formed XML"
 cp -a "$REPO/config/overlay/." "$CHROOT/"
 ( cd "$REPO/config/overlay" && find . -type d -print ) | while read -r d; do chmod 755 "$CHROOT/$d"; done
 chmod 755 "$CHROOT/usr/share/markhor-os" 2>/dev/null || true
+# Overlay files must be world-readable: the build workspace can hand
+# them over 0660, and daemons that drop privileges (systemd-resolved
+# reading its drop-in) then silently ignore our config (stage 5).
+( cd "$REPO/config/overlay" && find . -type f -print ) | while read -r f; do
+    chmod a+r "$CHROOT/$f"
+done
 for d in etc usr usr/lib usr/share usr/bin usr/sbin var var/lib var/cache var/log home opt srv mnt media boot; do
     [ -d "$CHROOT/$d" ] && chmod 755 "$CHROOT/$d"
 done
@@ -241,10 +252,20 @@ in_chroot '
     update-locale LANG=en_US.UTF-8
     ln -sf /usr/share/zoneinfo/Etc/UTC /etc/localtime
     echo Etc/UTC > /etc/timezone
+    # Stage 5 (mirrors build.sh): firewalld default-drop zone +
+    # systemd-resolved for DNS-over-TLS; nftables.service masked so
+    # its flush-ruleset unit can never wipe the firewalld table.
     systemctl enable lightdm NetworkManager bluetooth systemd-timesyncd \
-        nftables apparmor markhor-live-setup.service >/dev/null 2>&1 || true
+        firewalld systemd-resolved apparmor \
+        markhor-live-setup.service >/dev/null 2>&1 || true
+    systemctl mask nftables.service >/dev/null 2>&1 || true
+    rm -f /etc/nftables.conf
     systemctl disable cups-browsed nvmefc-boot-connections nvmf-autoconnect >/dev/null 2>&1 || true
-    nft -c -f /etc/nftables.conf || echo WARNING: nft -c could not run here
+    if ! grep -qE "^hosts:.*resolve" /etc/nsswitch.conf; then
+        sed -i "s/^hosts:.*/hosts:          files mdns4_minimal [NOTFOUND=return] resolve [!UNAVAIL=return] dns/" \
+            /etc/nsswitch.conf
+    fi
+    firewalld --check-config >/dev/null 2>&1 || echo WARNING: firewalld --check-config could not run here
     if [ -f /etc/apt/apt.conf.d/50unattended-upgrades ]; then
         grep -vF codename=\$\{distro_codename\}, /etc/apt/apt.conf.d/50unattended-upgrades \
             > /etc/apt/apt.conf.d/50unattended-upgrades.new
@@ -263,7 +284,9 @@ in_chroot '
     rm -rf /var/lib/apt/lists/* /tmp/packages.txt
     rm -f /usr/sbin/policy-rc.d /etc/resolv.conf
 '
-rm -f "$CHROOT/etc/resolv.conf"; touch "$CHROOT/etc/resolv.conf"
+# Stage 5: resolv.conf is the systemd-resolved stub symlink (mirrors build.sh)
+rm -f "$CHROOT/etc/resolv.conf"
+ln -sf /run/systemd/resolve/stub-resolv.conf "$CHROOT/etc/resolv.conf"
 rm -f "$CHROOT/etc/dpkg/dpkg.cfg.d/markhor-build-speed"
 write_sources "$MIRROR" "$SECURITY_MIRROR"
 in_chroot 'dpkg-query -W -f="\${Package}\t\${Version}\n"' | sort > "$WORK/filesystem.packages"

@@ -209,6 +209,9 @@ Machine (no serial numbers, please):
 | 15 | Printing | Printer discovered (USB or network), test page prints | | |
 | 16 | Install (spare disk only) | Calamares completes; note partitioning choice | | |
 | 17 | Installed boot | Stick removed, machine boots to login, your user logs in, desktop works | | |
+| 18 | Firewall (0.1.2-dev+) | Firewall app opens, shows default zone `public`; `firewall-cmd --state` says running | | |
+| 19 | VPN (0.1.2-dev+, if you have one) | Import your WireGuard/OpenVPN config (Advanced Network Configuration), connect from Settings → Network, browse; note type only, never credentials | | |
+| 20 | Captive portal (if available) | Join a portal network (hotel/café), browser reaches the login page | | |
 
 ## 7. Collect logs (anonymised)
 

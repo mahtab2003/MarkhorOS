@@ -87,7 +87,7 @@ second desktop, and the installer removes itself from the installed system.
 | Media | Markhor Player + ffmpeg | Player handles video files via ffmpeg/ffplay (0.1.1 dropped the mpv duplicate); no VLC second stack |
 | Images | Markhor Photos/Preview + ImageMagick CLI | ImageMagick stays for convert/magick, which Markhor calls; its GUI entry is hidden |
 | Archives | Xarchiver, zip/unzip, 7zip | Right-click extract without GNOME's file-roller chain |
-| Network | NetworkManager + applet, BlueZ + Blueman | Markhor probes `nmcli`/`bluetoothctl`; GUIs as fallback |
+| Network | NetworkManager + applet/editor, BlueZ + Blueman, firewalld + Firewall GUI, WireGuard/OpenVPN/OpenConnect VPN, systemd-resolved (opportunistic DNS-over-TLS) | Markhor probes `nmcli`/`bluetoothctl`; Settings covers Wi-Fi/VPN connect, the named GUIs cover firewall rules and VPN import until Settings grows those pages (see "Networking, VPN and firewall") |
 | Audio | PipeWire + WirePlumber, pavucontrol | `pactl`/`amixer` included because Markhor probes them |
 | Printing | CUPS + cups-filters + system-config-printer, Avahi, Gutenprint/Epson ESC-P-R/Brother laser/HP hpcups/PDF drivers, sane-airscan + ipp-usb | Driverless IPP printing and scanning out of the box, plus the common vendor driver packs for non-driverless printers; socket-activated, so it costs no boot time |
 | Fonts | Inter (Markhor's), Noto core + colour emoji, DejaVu, Liberation | Good coverage without the full Noto set (hundreds of MB) |
@@ -154,14 +154,67 @@ Wi-Fi drivers) will not load until you enrol your own MOK key
 or turn Secure Boot off and lose the verified boot chain. Prefer the
 in-tree driver where one exists.
 
-## Security defaults (0.1.1) — sane desktop defaults, not a hardened server
+## Networking, VPN and firewall
 
-- **Firewall on, default-deny incoming** (`nftables`, `/etc/nftables.conf`):
-  outgoing is unrestricted and replies are accepted; the only incoming
-  exceptions are loopback, ICMP/ICMPv6, and mDNS (UDP 5353, link-local,
-  which Avahi needs for driverless-printer discovery). No TCP port is
-  opened by default — CUPS listens on localhost only. Open a port by
-  adding a rule to that file; there is no firewall GUI.
+This stack landed in the unreleased 0.1.2-dev builders (2026-12-26,
+stage 5 in `docs/TESTING.md`); the published 0.1.1 ISOs have the
+static nftables ruleset and no VPN plugins. The same text ships in
+the OS at `/usr/share/markhor-os/networking-vpn-firewall.md`.
+
+- **Firewall: firewalld (nftables backend) + the Firewall GUI**
+  (`firewall-config`), default zone `public` target DROP — the same
+  default-drop incoming posture as 0.1.1's static ruleset, but a
+  user can now open a port/service in a polkit-gated GUI (Permanent
+  configuration survives reboot) instead of hand-editing nft rules.
+  Chosen over ufw+gufw (iptables-nft chains a stray
+  `nft flush ruleset` silently wipes) and over a hand-rolled
+  GUI+privileged helper. `nftables.service` is masked so its
+  flush-ruleset unit can never wipe firewalld's table. Only mDNS
+  (UDP 5353, Avahi discovery) and dhcpv6-client are open; no SSH
+  server, CUPS localhost-only. Markhor Settings has no firewall
+  page yet — known desktop dependency, the Firewall app is the GUI.
+- **VPN: WireGuard (native + `wg`/`wg-quick`), OpenVPN and
+  OpenConnect** NetworkManager plugins. Import `.ovpn`/WireGuard
+  `.conf` in Advanced Network Configuration
+  (`nm-connection-editor`) or `nmcli connection import`, then
+  connect from Markhor Settings → Network → VPN (Settings lists and
+  toggles VPNs; it has no import UI yet — desktop gap). Passwords
+  stored "for this user" go to the login keyring, not plaintext;
+  connection files are root-only 0600. PPTP (broken MS-CHAPv2/MPPE)
+  and vpnc (IKEv1) are deliberately not preinstalled, nor are
+  L2TP/IKEv2 — all apt-installable. The OpenConnect GUI editor is
+  also not shipped: it hard-depends on WebKitGTK (~97 MB) for its
+  SSO webview; the plugin + `nmcli` work, the GUI is one apt
+  install for organisations that need SSO.
+- **DNS: systemd-resolved with opportunistic DNS-over-TLS**
+  (NetworkManager `dns=systemd-resolved`, without which NM's
+  per-connection `dns-over-tls` property silently does nothing).
+  Encrypted when the server supports it, plain fallback so
+  DHCP-only resolvers and captive portals keep working; strict
+  fail-closed DoT is per-connection opt-in. No third-party fallback
+  DNS. Avahi keeps mDNS; LLMNR off.
+- **Wi-Fi privacy:** scan MAC randomisation (NM default) plus a
+  stable per-network randomised MAC for saved networks (iOS/Android
+  private-address behaviour, per-network opt-out documented);
+  Ethernet keeps the hardware MAC. NetworkManager connectivity
+  checking is off (no phoning a vendor server on every join);
+  Firefox captive-portal detection still works.
+- **Not proven:** no real Wi-Fi, VPN server or captive portal has
+  run this image — QEMU virtual Ethernet + fixture VPN imports +
+  firewall rules only. Hotspot internet sharing needs
+  forwarding+masquerade enabled in the Firewall app (no forwarding
+  by default) and is untested on hardware.
+
+## Security defaults — sane desktop defaults, not a hardened server
+
+- **Firewall on, default-deny incoming**: 0.1.1 shipped a static
+  `nftables` ruleset (`/etc/nftables.conf`, no GUI); the 0.1.2-dev
+  builders ship firewalld with the same posture plus a GUI (see
+  above). Outgoing is unrestricted and replies are accepted; the
+  only incoming exceptions are loopback, ICMP/ICMPv6, mDNS
+  (UDP 5353, link-local, Avahi driverless-printer discovery) and
+  dhcpv6-client. No TCP port is opened by default — CUPS listens
+  on localhost only.
 - **Automatic security updates on** (`unattended-upgrades`): package lists
   refresh daily and only the Debian **security** suite installs itself;
   point/feature updates still wait for you, and it never reboots on its

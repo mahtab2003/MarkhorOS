@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Markhor OS default firewall zone (stage 5, 0.1.2-dev).
+     Replaces the static 0.1.1 /etc/nftables.conf with the same
+     posture, managed by firewalld (nftables backend) so the
+     firewall-config GUI and firewall-cmd can open ports/services
+     with polkit authorisation and permanent rules that survive
+     reboot. Default zone is "public" (firewalld's own default).
+
+     target="DROP": unsolicited incoming traffic is dropped, not
+     rejected - same as the old nftables input policy. Loopback,
+     established/related replies and ICMP echo are handled by
+     firewalld itself. Outgoing is unrestricted.
+
+     The only open services are mDNS (UDP 5353, Avahi driverless
+     printer/local-service discovery, link-local multicast - the
+     one deliberate hole the old ruleset also had) and
+     dhcpv6-client (UDP 546, only matters while an IPv6 DHCPv6
+     client is actually running; firewalld's stock public zone
+     includes it). Debian's stock public zone also opens SSH;
+     Markhor OS ships no SSH server and does not open it. CUPS
+     listens on localhost only. To share a service you install
+     yourself, add it in the Firewall app (Permanent
+     configuration), or with firewall-cmd permanent add-service
+     followed by a reload (exact commands in
+     /usr/share/markhor-os/networking-vpn-firewall.md).
+     Do not run ufw or nftables.service alongside firewalld: two
+     managers flushing each other's rules is how firewalls silently
+     end up off. nftables.service is masked for exactly that reason.
+-->
+<zone target="DROP">
+  <short>Public</short>
+  <description>Markhor OS default: drop unsolicited incoming traffic; only mDNS discovery and DHCPv6 client replies are open. Open ports/services in the Firewall app when you deliberately share something.</description>
+  <service name="mdns"/>
+  <service name="dhcpv6-client"/>
+  <!-- No <forward/> and no masquerade: this machine does not route
+       other devices' traffic by default (same as the old nftables
+       forward policy). Personal Hotspot internet sharing therefore
+       needs forwarding+masquerade enabled for the hotspot zone in
+       the Firewall app - see
+       /usr/share/markhor-os/networking-vpn-firewall.md. -->
+</zone>
