@@ -129,7 +129,10 @@ zram plus the kernel page cache do the useful part without a daemon.
   exercised in virtual machines before release (see `docs/TESTING.md` for
   exactly what was and was not proven, with screenshots). Wi-Fi, GPUs,
   suspend, function keys and firmware quirks are unproven until someone
-  runs it on a real machine.
+  runs it on a real machine. If that someone is you,
+  [`docs/HARDWARE-TESTING.md`](docs/HARDWARE-TESTING.md) is the test kit:
+  USB writing per operating system, a pass/fail checklist, an anonymised
+  log collector (`tools/collect-hw-logs.sh`) and where to send the report.
 - Secure Boot must be off to boot the ISO (unsigned live GRUB).
 - amd64 and arm64 (UEFI) ISOs; no Raspberry Pi image yet, and armhf/i386
   are desktop-.deb only. X11 only — Markhor is an X11 desktop; there is no Wayland

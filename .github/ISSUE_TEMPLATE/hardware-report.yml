@@ -1,0 +1,98 @@
+name: Hardware report
+description: Report Markhor OS on real hardware (see docs/HARDWARE-TESTING.md). Passes and failures both help. No serial numbers, please.
+title: "[hardware] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Markhor OS has not been tested on real hardware by its developers yet --
+        your report is how that changes. Please do not include serial numbers,
+        MAC addresses or anything personal. If you attach logs from
+        `tools/collect-hw-logs.sh`, read the file first; redaction is best-effort.
+  - type: input
+    id: machine
+    attributes:
+      label: Make and model
+      placeholder: e.g. Lenovo ThinkPad T480
+    validations:
+      required: true
+  - type: input
+    id: cpu-ram-gpu
+    attributes:
+      label: CPU, RAM, GPU
+      placeholder: e.g. Intel i5-8250U, 16 GB, Intel UHD 620
+    validations:
+      required: true
+  - type: input
+    id: wifi
+    attributes:
+      label: Wi-Fi chip (if known)
+      placeholder: e.g. Intel AX211 / Realtek RTL8821CE / unknown
+  - type: dropdown
+    id: image
+    attributes:
+      label: Image tested
+      options:
+        - markhor-os-0.1.1-amd64.iso
+        - markhor-os-0.1.1-arm64.iso
+        - Other (say which in Notes)
+    validations:
+      required: true
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Before booting
+      options:
+        - label: I verified the SHA-256 checksum before writing the USB stick
+        - label: Secure Boot was turned off to boot the ISO
+        - label: I tested the live session before installing anything
+        - label: If I installed, it was on a spare disk/computer, not my main disk
+  - type: dropdown
+    id: firmware
+    attributes:
+      label: Firmware mode
+      options:
+        - UEFI
+        - BIOS / legacy
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: checklist
+    attributes:
+      label: Checklist (mark each row Pass, Fail or N/A, add notes)
+      description: From docs/HARDWARE-TESTING.md section 6.
+      value: |
+        | Test | Pass / Fail / N/A | Notes |
+        | --- | --- | --- |
+        | Boot | | |
+        | Wi-Fi | | |
+        | Ethernet | | |
+        | GPU / resolution / HiDPI | | |
+        | Sound out | | |
+        | Microphone | | |
+        | Suspend / resume | | |
+        | Battery % | | |
+        | Touchpad | | |
+        | Touchscreen | | |
+        | Keyboard layout | | |
+        | Bluetooth | | |
+        | Webcam | | |
+        | USB | | |
+        | Printing | | |
+        | Install (spare disk only) | | |
+        | Installed boot | | |
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Firmware settings you had to change, exact error text, what surprised you. A photo of a failed boot screen helps (no serial stickers).
+  - type: checkboxes
+    id: logs
+    attributes:
+      label: Logs
+      options:
+        - label: I attached the collect-hw-logs.sh report and read it first
+        - label: No logs attached
