@@ -299,3 +299,89 @@ screenshots in ../screenshots/0.1.1-arm64/)
   (black in this VM, above).
 - All timings are TCG emulation; the owner's hardware test is the
   acceptance gate.
+
+## Secure Boot live chain — 0.1.2-dev test ISOs (2026-12-26, NOT a release)
+
+Internal test images only; version not bumped, nothing published.
+Built by applying the new builder stage-6 logic to the existing 0.1.1
+rootfs/squashfs trees (honest reuse: same Debian 13.8, kernel
+6.12.122+deb13, Markhor desktop 0.1.4.1, same packages; only the EFI
+boot chain, stub config, GRUB menu config and ISO assembly changed).
+A full clean rebuild still has to pass the release audit gate before
+0.1.2 ships.
+
+- `markhor-os-0.1.2-dev-amd64.iso`, 1,648,930,816 bytes, SHA-256
+  `e59ccd7c69230de57419dcb38288d9ae23e3f243df73afef5508cbf485299c2f`
+- `markhor-os-0.1.2-dev-arm64.iso`, 1,576,556,544 bytes, SHA-256
+  `d430e8c7f6bea830f3fb36bde11f9e385f633db3b4697074c7e302fb8b48b696`
+
+Chain (both architectures, binaries taken from the rootfs packages
+shim-signed 1.51~1+deb13u1+16.1-2~deb13u1 and
+grub-efi-{amd64,arm64}-signed 1+2.12+9+deb13u4, already in the image
+for the installed system): `EFI/BOOT/BOOTX64.EFI`/`BOOTAA64.EFI` =
+Debian shim (sbverify: Microsoft Windows UEFI Driver Publisher /
+Microsoft UEFI CA 2011, plus a Microsoft UEFI CA 2023 signature),
+shim loads `grubx64.efi`/`grubaa64.efi` from the same directory
+(sbverify: Debian Secure Boot Signer 2022 - grub2, issuer Debian
+Secure Boot CA), signed GRUB reads the stub `EFI/debian/grub.cfg`
+(search MARKHOR_OS label -> /boot/grub/grub.cfg) and loads
+`/live/vmlinuz` (sbverify: Debian Secure Boot Signer 2022 - linux).
+`mmx64.efi`/`mmaa64.efi` (MokManager, Debian-signed) is included for
+users who enrol their own keys; the stock path needs no enrollment
+and no custom keys are created. The unsigned initrd and menu config
+are the normal Debian live arrangement; kernel verification is by
+shim, and the kernel then runs in lockdown (below).
+
+### Proven in QEMU (TCG, screenshots in ../screenshots/0.1.2-dev/)
+
+- amd64, OVMF_CODE_4M.secboot.fd + OVMF_VARS_4M.ms.fd (Microsoft keys
+  enrolled), q35 + SMM + secure pflash: live desktop reached;
+  in-guest `mokutil --sb-state` = "SecureBoot enabled",
+  /sys/kernel/security/lockdown = "none [integrity]
+  confidentiality", serial kernel log "UEFI Secure Boot is enabled"
+  / "Kernel is locked down from EFI Secure Boot"
+  (amd64-sb-live-desktop.png, amd64-sb-mokutil.png).
+- arm64, AAVMF_CODE.secboot.fd + AAVMF_VARS.ms.fd, virt/cortex-a72:
+  live desktop reached; `mokutil --sb-state` = "SecureBoot enabled",
+  lockdown integrity (arm64-sb-live-desktop.png,
+  arm64-sb-mokutil.png). Note: `-machine virt,secure=on` (EL3) hung
+  before firmware output in this QEMU/TCG setup; the secboot firmware
+  + Microsoft-vars combination above is what was proven, and the
+  negative test below shows enforcement was really on.
+- Negative tests, same firmware/vars both architectures: the
+  published unsigned 0.1.1 ISO is refused — BdsDxe "failed to load
+  Boot0001 ... Access Denied" (amd64-sb-negative-unsigned-0.1.1.png,
+  arm64-sb-negative-unsigned-0.1.1.png).
+- amd64 BIOS boot of the dev ISO (new grub-mkimage El Torito image,
+  replacing grub-mkrescue): SeaBIOS -> GRUB -> Plymouth
+  (amd64-bios-plymouth.png). BIOS desktop not re-proven this round;
+  the live system is the unchanged 0.1.1 squashfs.
+
+### Defects found and fixed during Secure Boot testing
+
+- Shipping `fbx64.efi`/`fbaa64.efi` (shim fallback) on the ISO
+  reset-looped the boot: fallback hijacks removable-media boot and
+  creates an NVRAM entry for a path that does not exist on the ISO.
+  The builders now deliberately exclude fallback and include
+  BOOTX64.CSV/BOOTAA64.CSV. First signed amd64 attempt looped
+  exactly this way; removing fbx64.efi booted straight through.
+- The graphical GRUB menu (insmod/gfxterm/font/background) under
+  signed GRUB lockdown errors ("prohibited by secure boot policy",
+  "no video mode activated") and renders black on QEMU VGA and
+  virtio-gpu. config/grub.cfg now does the graphical menu only on
+  BIOS (grub_platform=pc) and plain console on UEFI. The UEFI menu
+  still renders black in our QEMU tests (menu text is on the serial
+  console, timeout boots the default, Plymouth/desktop render
+  normally) — same stated limit as the arm64 menu before; rendering
+  on real firmware is unproven.
+
+### Not proven -- plainly
+
+- Real hardware/firmware of either architecture: Secure Boot on a
+  real laptop/ARM machine, dbx/SBAT revocation state on real
+  firmware, vendor quirks. The owner's hardware test is the gate.
+- Install-from-Secure-Boot-live and installed-system Secure Boot
+  boot were not re-run this round (installed chain unchanged from
+  0.1.1 and previously booted in QEMU without Secure Boot).
+- The published 0.1.1 ISOs still require Secure Boot off. This
+  section describes unreleased dev images only.

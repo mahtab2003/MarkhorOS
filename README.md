@@ -23,9 +23,14 @@ Interest, Inc.; this project is not affiliated with or endorsed by Debian.
   mirror; the 0.1.1 ISO is Debian 13.8 "trixie", Markhor desktop 0.1.4.1):
   amd64 hybrid ISO that boots on BIOS and UEFI, plus an arm64 UEFI-only
   ISO for virtual machines and UEFI ARM systems (not a Raspberry Pi
-  image). **Secure Boot must be off to boot either ISO** —
-  the live GRUB is unsigned. The installed system gets Debian's signed
-  shim and GRUB.
+  image). **Secure Boot must be off to boot the published 0.1.1 ISOs**
+  (their live GRUB is unsigned). The builders in this repository now
+  produce a signed live chain — Debian's shim-signed (Microsoft-signed)
+  -> grub-efi-*-signed -> Debian's signed kernel, no key enrollment —
+  proven with Secure Boot on in QEMU for both amd64 and arm64
+  (docs/TESTING.md, 0.1.2-dev section); it ships with the next release,
+  not 0.1.1. The installed system already gets Debian's signed shim
+  and GRUB.
 - Markhor as the only desktop: window manager with compositor, menu bar,
   Dock, launcher, Mission Deck, Notice Center, Control Hub, Settings,
   file manager, terminal, store, notes, calendar, clock, photos, music,
@@ -115,8 +120,10 @@ zram plus the kernel page cache do the useful part without a daemon.
   the image phones home; the only network defaults are Debian's signed
   repositories, NetworkManager, time sync and Avahi discovery.
 - Debian packages are verified against Debian's archive keyring, exactly
-  like Debian. **Secure Boot must be off to boot the ISO** (unsigned live
-  GRUB); the installed system gets Debian's signed shim and GRUB.
+  like Debian. **Secure Boot:** the published 0.1.1 ISO needs it off
+  (unsigned live GRUB); the current builders sign the live chain with
+  Debian's shim/GRUB/kernel (QEMU-proven, next release). The installed
+  system gets Debian's signed shim and GRUB either way.
 - The live session's `markhor` / `markhor` login and passwordless sudo are
   live-only and documented on the ISO; an installed system has only the
   user you create, with a password and normal sudo.
@@ -133,7 +140,11 @@ zram plus the kernel page cache do the useful part without a daemon.
   [`docs/HARDWARE-TESTING.md`](docs/HARDWARE-TESTING.md) is the test kit:
   USB writing per operating system, a pass/fail checklist, an anonymised
   log collector (`tools/collect-hw-logs.sh`) and where to send the report.
-- Secure Boot must be off to boot the ISO (unsigned live GRUB).
+- Secure Boot must be off to boot the published 0.1.1 ISO. The signed
+  live chain in the current builders is QEMU-proven on both
+  architectures but unproven on real firmware, and the UEFI GRUB menu
+  renders black in our QEMU tests (timeout boots the default entry;
+  Plymouth and the desktop render normally).
 - amd64 and arm64 (UEFI) ISOs; no Raspberry Pi image yet, and armhf/i386
   are desktop-.deb only. X11 only — Markhor is an X11 desktop; there is no Wayland
   session.
@@ -173,7 +184,7 @@ outside this repository). The arm64 ISO cross-builds with
 Why not live-build? The first ISO was built on Ubuntu 24.04, whose
 `live-build` package is Ubuntu's old fork (3.0~a57), not Debian's, and
 aiming it at Debian stable is a known source of breakage. debootstrap +
-Debian's own live-boot/live-config + squashfs + grub-mkrescue is the same
+Debian's own live-boot/live-config + squashfs + xorriso is the same
 machinery live-build wraps, with every step visible in one script.
 
 ## Licence

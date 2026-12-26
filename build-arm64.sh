@@ -4,10 +4,12 @@
 # cross-built on an x86_64 host. debootstrap --foreign + qemu-user
 # binfmt inside a private mount namespace; every chroot command runs
 # emulated, so stages are stamped in work-arm64/ and a re-run resumes.
-# arm64 is UEFI-only: the ISO carries EFI/BOOT/BOOTAA64.EFI (GRUB
-# arm64-efi standalone built from the rootfs's own grub modules) as
-# its El Torito boot image. No BIOS equivalent exists or is needed.
-# Secure Boot must be off, same as amd64 (unsigned live GRUB).
+# arm64 is UEFI-only. No BIOS equivalent exists or is needed.
+# UEFI Secure Boot: Debian's signed chain from the rootfs itself --
+# shim-signed (Microsoft-signed, BOOTAA64.EFI) -> grub-efi-arm64-signed
+# (grubaa64.efi) -> Debian's signed kernel. No custom keys, no MOK
+# enrollment for the stock path. (The old unsigned GRUB standalone
+# BOOTAA64.EFI is gone.)
 #
 #   MARKHOR_DEB=/path/to/markhor_X.Y.Z_arm64.deb ./build-arm64.sh
 # Host tools: debootstrap, xorriso, mksquashfs, mtools, qemu-aarch64-static.
@@ -297,25 +299,45 @@ mkdir -p "$ISOTREE/boot/grub/fonts"
 cp "$CHROOT/usr/share/grub/unicode.pf2" "$ISOTREE/boot/grub/fonts/" 2>/dev/null || true
 sed "s/@OS_VERSION@/$OS_VERSION/g; s/@MARKHOR_VERSION@/$MARKHOR_VERSION/g" \
     "$REPO/config/grub.cfg" > "$ISOTREE/boot/grub/grub.cfg"
-# GRUB arm64-efi standalone from the rootfs modules (host grub-mkstandalone
-# is arch-agnostic given -O arm64-efi and the module dir). Embedded config
-# finds the ISO by label and loads the real menu.
-cat > "$WORK/embedded.cfg" <<'EOF'
+# --- UEFI Secure Boot chain: Debian's signed binaries, from the rootfs ---
+# BOOTAA64.EFI = shim (Microsoft-signed via Debian shim-signed); shim
+# loads grubaa64.efi (Debian-signed, grub-efi-arm64-signed) from the
+# same directory; signed GRUB loads Debian's signed kernel.
+# mmaa64.efi is MokManager for users who enrol their own keys; the
+# stock path needs no enrollment. fbaa64.efi (fallback) is
+# deliberately NOT shipped: on removable media it hijacks the boot
+# and reset-loops (proven on amd64 in QEMU OVMF secboot testing,
+# docs/TESTING.md).
+mkdir -p "$ISOTREE/EFI/debian"
+for f in "$CHROOT/usr/lib/shim/shimaa64.efi.signed" \
+         "$CHROOT/usr/lib/shim/mmaa64.efi.signed" \
+         "$CHROOT/usr/lib/shim/BOOTAA64.CSV" \
+         "$CHROOT/usr/lib/grub/arm64-efi-signed/grubaa64.efi.signed"; do
+    [ -f "$f" ] || die "signed EFI binary missing in rootfs: $f (shim-signed / grub-efi-arm64-signed in config/packages-arm64.txt)"
+done
+cp "$CHROOT/usr/lib/shim/shimaa64.efi.signed" "$ISOTREE/EFI/BOOT/BOOTAA64.EFI"
+cp "$CHROOT/usr/lib/grub/arm64-efi-signed/grubaa64.efi.signed" "$ISOTREE/EFI/BOOT/grubaa64.efi"
+cp "$CHROOT/usr/lib/shim/mmaa64.efi.signed" "$ISOTREE/EFI/BOOT/mmaa64.efi"
+cp "$CHROOT/usr/lib/shim/BOOTAA64.CSV" "$ISOTREE/EFI/BOOT/BOOTAA64.CSV"
+# Signed GRUB's prefix is /EFI/debian on the ESP; the stub there (and
+# copies in EFI/BOOT and boot/grub) finds the ISO by label and loads
+# the real menu.
+cat > "$ISOTREE/EFI/debian/grub.cfg" <<'STUB'
 search --no-floppy --set=root --label MARKHOR_OS
 set prefix=($root)/boot/grub
 configfile $prefix/grub.cfg
-EOF
-GRUB_MODDIR="$CHROOT/usr/lib/grub/arm64-efi"
-[ -d "$GRUB_MODDIR" ] || die "arm64 grub modules missing in rootfs: $GRUB_MODDIR"
-grub-mkstandalone -O arm64-efi -d "$GRUB_MODDIR" \
-    --modules="part_gpt part_msdos fat iso9660 normal search search_label configfile linux all_video gfxterm gfxterm_background font png echo test true ls cat reboot halt efifwsetup terminal" \
-    -o "$ISOTREE/EFI/BOOT/BOOTAA64.EFI" "boot/grub/grub.cfg=$WORK/embedded.cfg"
-# FAT ESP image for El Torito UEFI boot
+STUB
+cp "$ISOTREE/EFI/debian/grub.cfg" "$ISOTREE/EFI/BOOT/grub.cfg"
+# FAT ESP image for El Torito UEFI boot + appended GPT ESP partition.
 ESP="$ISOTREE/boot/grub/efi.img"
 dd if=/dev/zero of="$ESP" bs=1M count=16 status=none
 mkfs.vfat -n MARKHOR_EFI "$ESP" >/dev/null
-mmd -i "$ESP" ::/EFI ::/EFI/BOOT
-mcopy -i "$ESP" "$ISOTREE/EFI/BOOT/BOOTAA64.EFI" ::/EFI/BOOT/BOOTAA64.EFI
+mmd -i "$ESP" ::/EFI ::/EFI/BOOT ::/EFI/debian ::/boot ::/boot/grub
+for f in "$ISOTREE"/EFI/BOOT/*; do
+    mcopy -i "$ESP" "$f" "::/EFI/BOOT/$(basename "$f")"
+done
+mcopy -i "$ESP" "$ISOTREE/EFI/debian/grub.cfg" ::/EFI/debian/grub.cfg
+mcopy -i "$ESP" "$ISOTREE/EFI/BOOT/grub.cfg" ::/boot/grub/grub.cfg
 cat > "$ISOTREE/README.txt" <<EOF
 Markhor OS $OS_VERSION (arm64) -- a hobby project based on Debian $DEBIAN_VERSION ($SUITE),
 with the Markhor desktop $MARKHOR_VERSION. Built $(date -u +%Y-%m-%d).
@@ -326,8 +348,10 @@ Live user: markhor   Password: markhor   (sudo is passwordless in the live sessi
 Install from the "Install Markhor OS" icon in the live session.
 
 NO WARRANTY, NO LIABILITY. AI-assisted hobby software; errors are expected.
-Back up anything you care about before installing. Secure Boot must be off
-to boot this ISO (unsigned live GRUB).
+Back up anything you care about before installing. UEFI Secure Boot is
+supported through Debian's signed shim, GRUB and kernel; no key
+enrollment is needed on a stock system. If your firmware still refuses
+the ISO, disabling Secure Boot remains a fallback.
 EOF
 ISO="$OUT/markhor-os-${OS_VERSION}-arm64.iso"
 log "xorriso -> $ISO"
@@ -347,6 +371,6 @@ Packages: $(wc -l < "$WORK/filesystem.packages")
 Squashfs bytes: $(stat -c%s "$ISOTREE/live/filesystem.squashfs")
 ISO bytes: $(stat -c%s "$ISO")
 Built: $(date -u +%Y-%m-%dT%H:%M:%SZ)
-Pipeline: debootstrap --foreign arm64 + qemu-user binfmt + live-boot + squashfs(zstd) + GRUB arm64-efi BOOTAA64.EFI + xorriso El Torito UEFI
+Pipeline: debootstrap --foreign arm64 + qemu-user binfmt + live-boot + squashfs(zstd) + xorriso El Torito UEFI (Debian signed shim/GRUB Secure Boot chain)
 EOF
 log "done"; cat "$WORK/build-info-arm64.txt"; cat "$ISO.sha256"

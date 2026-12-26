@@ -3,7 +3,11 @@
 # Markhor OS ISO builder.
 #
 # Pipeline: debootstrap (Debian stable, from scratch) + Debian's own
-# live-boot/live-config + squashfs + grub-mkrescue (hybrid BIOS+UEFI).
+# live-boot/live-config + squashfs + xorriso (hybrid BIOS+UEFI).
+# UEFI Secure Boot: Debian's signed chain from the rootfs itself --
+# shim-signed (Microsoft-signed) -> grub-efi-amd64-signed -> Debian's
+# signed kernel. No custom keys, no MOK enrollment for the stock path.
+# (grub-mkrescue was dropped: it builds an unsigned EFI GRUB.)
 # We do NOT remaster a Debian ISO, and we do not use live-build: the
 # build host for the first ISO was Ubuntu 24.04, whose "live-build"
 # is Ubuntu's old fork (3.0~a57-1ubuntu49), not Debian's live-build,
@@ -366,7 +370,7 @@ chroot "$CHROOT" dpkg-query -W -f='${Package}\t${Version}\n' | sort > "$WORK/fil
 log "packages installed: $(wc -l < "$WORK/filesystem.packages")"
 
 # ================= stage 5: squashfs =================
-for t in mksquashfs grub-mkrescue xorriso; do
+for t in mksquashfs grub-mkimage xorriso mkfs.vfat mmd mcopy; do
     command -v "$t" >/dev/null || die "host tool missing: $t (see README)"
 done
 log "squashfs"
@@ -399,8 +403,64 @@ log "kernel: $(basename "$KERNEL")"
 
 # ================= stage 6: boot menu + hybrid ISO =================
 cp "$CHROOT/usr/share/markhor-os/grub-background.png" "$ISOTREE/boot/grub/background.png"
+mkdir -p "$ISOTREE/boot/grub/fonts" "$ISOTREE/boot/grub/i386-pc" \
+    "$ISOTREE/EFI/BOOT" "$ISOTREE/EFI/debian"
+cp "$CHROOT/usr/share/grub/unicode.pf2" "$ISOTREE/boot/grub/fonts/" 2>/dev/null || true
 sed "s/@OS_VERSION@/$OS_VERSION/g; s/@MARKHOR_VERSION@/$MARKHOR_VERSION/g" \
     "$REPO/config/grub.cfg" > "$ISOTREE/boot/grub/grub.cfg"
+# --- BIOS boot (unchanged path): GRUB i386-pc El Torito image ---
+# Modules come from the rootfs so the ISO matches the shipped GRUB.
+cp "$CHROOT"/usr/lib/grub/i386-pc/*.mod "$CHROOT"/usr/lib/grub/i386-pc/*.lst \
+   "$ISOTREE/boot/grub/i386-pc/" 2>/dev/null || true
+grub-mkimage -O i386-pc -d "$CHROOT/usr/lib/grub/i386-pc" \
+    -o "$WORK/core.img" -p /boot/grub \
+    biosdisk iso9660 part_gpt part_msdos fat search search_label \
+    normal configfile linux all_video gfxterm gfxterm_background \
+    font png echo test true ls cat reboot halt terminal \
+    || die "grub-mkimage (BIOS) failed"
+cat "$CHROOT/usr/lib/grub/i386-pc/cdboot.img" "$WORK/core.img" \
+    > "$ISOTREE/boot/grub/i386-pc/eltorito.img"
+# --- UEFI Secure Boot chain: Debian's signed binaries, from the rootfs ---
+# BOOTX64.EFI = shim (Microsoft-signed via Debian shim-signed);
+# shim loads grubx64.efi (Debian-signed, grub-efi-amd64-signed) from the
+# same directory; signed GRUB loads Debian's signed kernel (the
+# linux-image-amd64 package ships a Debian-Secure-Boot-CA-signed
+# vmlinuz). mmx64.efi is MokManager, for users who enrol their own
+# keys -- the stock path needs no enrollment. fbx64.efi (fallback) is
+# deliberately NOT shipped: on removable media it hijacks the boot,
+# creates an NVRAM entry for a path that does not exist on the ISO and
+# reset-loops (proven in QEMU OVMF secboot testing, docs/TESTING.md).
+for f in "$CHROOT/usr/lib/shim/shimx64.efi.signed" \
+         "$CHROOT/usr/lib/shim/mmx64.efi.signed" \
+         "$CHROOT/usr/lib/shim/BOOTX64.CSV" \
+         "$CHROOT/usr/lib/grub/x86_64-efi-signed/grubx64.efi.signed"; do
+    [ -f "$f" ] || die "signed EFI binary missing in rootfs: $f (shim-signed / grub-efi-amd64-signed in config/packages.txt)"
+done
+cp "$CHROOT/usr/lib/shim/shimx64.efi.signed" "$ISOTREE/EFI/BOOT/BOOTX64.EFI"
+cp "$CHROOT/usr/lib/grub/x86_64-efi-signed/grubx64.efi.signed" "$ISOTREE/EFI/BOOT/grubx64.efi"
+cp "$CHROOT/usr/lib/shim/mmx64.efi.signed" "$ISOTREE/EFI/BOOT/mmx64.efi"
+cp "$CHROOT/usr/lib/shim/BOOTX64.CSV" "$ISOTREE/EFI/BOOT/BOOTX64.CSV"
+# Signed GRUB's prefix is /EFI/debian on the ESP; the stub there (and
+# copies in EFI/BOOT and boot/grub) finds the ISO by label and loads
+# the real menu. The menu config itself is unsigned -- that is the
+# normal Debian live arrangement; kernel verification is by shim.
+cat > "$ISOTREE/EFI/debian/grub.cfg" <<'STUB'
+search --no-floppy --set=root --label MARKHOR_OS
+set prefix=($root)/boot/grub
+configfile $prefix/grub.cfg
+STUB
+cp "$ISOTREE/EFI/debian/grub.cfg" "$ISOTREE/EFI/BOOT/grub.cfg"
+# FAT ESP image for El Torito UEFI boot + appended GPT ESP partition
+# (USB hybrid boot). Same contents as the ISO9660 EFI tree.
+ESP="$ISOTREE/boot/grub/efi.img"
+dd if=/dev/zero of="$ESP" bs=1M count=16 status=none
+mkfs.vfat -n MARKHOR_EFI "$ESP" >/dev/null
+mmd -i "$ESP" ::/EFI ::/EFI/BOOT ::/EFI/debian ::/boot ::/boot/grub
+for f in "$ISOTREE"/EFI/BOOT/*; do
+    mcopy -i "$ESP" "$f" "::/EFI/BOOT/$(basename "$f")"
+done
+mcopy -i "$ESP" "$ISOTREE/EFI/debian/grub.cfg" ::/EFI/debian/grub.cfg
+mcopy -i "$ESP" "$ISOTREE/EFI/BOOT/grub.cfg" ::/boot/grub/grub.cfg
 cat > "$ISOTREE/README.txt" <<EOF
 Markhor OS $OS_VERSION (amd64) -- a hobby project based on Debian $DEBIAN_VERSION ($SUITE),
 with the Markhor desktop $MARKHOR_VERSION. Built $(date -u +%Y-%m-%d).
@@ -409,13 +469,22 @@ Live user: markhor   Password: markhor   (sudo is passwordless in the live sessi
 Install from the "Install Markhor OS" icon in the live session.
 
 NO WARRANTY, NO LIABILITY. AI-assisted hobby software; errors are expected.
-Back up anything you care about before installing. Secure Boot must be off
-to boot this ISO (the installed system gets Debian's signed shim/GRUB).
+Back up anything you care about before installing. UEFI Secure Boot is
+supported through Debian's signed shim, GRUB and kernel; no key
+enrollment is needed on a stock system. If your firmware still refuses
+the ISO, disabling Secure Boot remains a fallback.
 EOF
 ISO="$OUT/markhor-os-${OS_VERSION}-amd64.iso"
-log "grub-mkrescue -> $ISO"
-grub-mkrescue -o "$ISO" "$ISOTREE" -- -volid "MARKHOR_OS" 2>"$WORK/mkrescue.log" \
-    || { cat "$WORK/mkrescue.log"; die "grub-mkrescue failed"; }
+log "xorriso -> $ISO"
+xorriso -as mkisofs -iso-level 3 -full-iso9660-filenames \
+    -volid "MARKHOR_OS" -appid "Markhor OS $OS_VERSION amd64" \
+    -b boot/grub/i386-pc/eltorito.img -no-emul-boot -boot-load-size 4 \
+    -boot-info-table --grub2-boot-info \
+    --grub2-mbr "$CHROOT/usr/lib/grub/i386-pc/boot_hybrid.img" \
+    -eltorito-alt-boot -e boot/grub/efi.img -no-emul-boot \
+    -isohybrid-gpt-basdat -append_partition 2 0xef "$ESP" \
+    -o "$ISO" "$ISOTREE" 2>"$WORK/xorriso.log" \
+    || { cat "$WORK/xorriso.log"; die "xorriso failed"; }
 ( cd "$OUT" && sha256sum "$(basename "$ISO")" > "$(basename "$ISO").sha256" )
 cat > "$OUT/build-info.txt" <<EOF
 Markhor OS $OS_VERSION amd64
@@ -426,6 +495,6 @@ Packages: $(wc -l < "$WORK/filesystem.packages")
 Squashfs bytes: $(stat -c%s "$ISOTREE/live/filesystem.squashfs")
 ISO bytes: $(stat -c%s "$ISO")
 Built: $(date -u +%Y-%m-%dT%H:%M:%SZ)
-Pipeline: debootstrap + live-boot/live-config + squashfs(zstd) + grub-mkrescue
+Pipeline: debootstrap + live-boot/live-config + squashfs(zstd) + xorriso (BIOS GRUB + Debian signed shim/GRUB Secure Boot chain)
 EOF
 log "done"; cat "$OUT/build-info.txt"; cat "$ISO.sha256"
