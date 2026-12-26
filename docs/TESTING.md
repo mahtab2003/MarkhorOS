@@ -501,3 +501,128 @@ cryptsetup-initramfs, lvm2, os-prober (identical except arch lines).
 - The published 0.1.1 ISOs do not have this layout or prompt fix;
   encrypted/dual-boot installs from 0.1.1 remain unproven and
   warned against. This section is unreleased dev only.
+
+## Drivers/firmware — 0.1.2-dev (2026-12-26, NOT a release)
+
+Stage 4 of the P0 roadmap. Audit method: both rootfs package lists
+against the Debian trixie package indexes (all four components,
+amd64 + arm64, downloaded from deb.debian.org), dependency closure
+including Recommends (the builders install with recommends on),
+minus what the existing rootfs already had. Headline audit result:
+`firmware-linux` already pulled `firmware-misc-nonfree`,
+`firmware-mediatek`, `firmware-intel-graphics`, `firmware-intel-misc`
+and `firmware-nvidia-graphics` in implicitly — MediaTek/Intel/
+NVIDIA/assorted-Bluetooth firmware was present but invisible in the
+package list and autoremove-fragile. Every family is now listed
+explicitly in `config/packages.txt` / `config/packages-arm64.txt`
+(identical except arch lines: kernel, GRUB, microcode,
+intel-media-va-driver, thermald).
+
+### Added (measured by apt in the rebuild, not estimated)
+
+- amd64: **58 new packages, 25.0 MB of archives, ~102 MB installed**
+  (1,289 -> 1,347 packages in the live image). arm64: **48 new
+  packages, 20.5 MB of archives, 83.8 MB installed** (no
+  intel-media-va-driver/thermald/microcode on arm64).
+- Firmware: bluez-firmware, atmel-firmware, firmware-zd1211,
+  firmware-libertas, firmware-ti-connectivity, firmware-cirrus,
+  firmware-intel-sound, firmware-bnx2, firmware-bnx2x, firmware-ast
+  (plus the five families above made explicit, zero size change).
+  `firmware-marvell-prestera-` is explicitly excluded: libertas
+  Recommends 58 MiB of switch-ASIC firmware.
+- Detection/updates: gnome-firmware (fwupd + LVFS remote enabled by
+  default + GUI; measured only ~1 MiB of .deb over fwupd alone, so
+  the GUI ships until Markhor Settings grows a firmware page),
+  isenkram (GUI popup + isenkram-autoinstall-firmware/lookup, pulls
+  packagekit), bolt, mesa-utils, vulkan-tools.
+- power-profiles-daemon: desktop audit (read-only,
+  ~/workspace/nxdesk-rebuild) found Markhor Settings/session call
+  `powerprofilesctl` and the OS did not ship it — the power-profile
+  control was dead. It was the only missing command of the 33
+  Settings/session probe (geoclue also absent; that is stage 8).
+  **Desktop dependency, exactly:** Markhor Settings has no
+  driver/firmware/fwupd page and no fingerprint enrolment UI
+  (grep of crates/markhor-settings: only driverless-IPP printer
+  text). OS-side UX is therefore gnome-firmware + isenkram +
+  `/usr/share/markhor-os/drivers-and-firmware.md` (new overlay doc)
+  until the desktop grows those pages; fprintd is deliberately not
+  shipped without enrolment UI.
+- Printers: printer-driver-{gutenprint,escpr,brlaser,hpcups,
+  cups-pdf} (driverless IPP/airscan/ipp-usb already shipped; not
+  printer-driver-all, not full hplip).
+- amd64 only: intel-media-va-driver (mesa-va-drivers does not cover
+  Intel iGPUs), thermald.
+
+### Deliberately not shipped (documented in README matrix)
+
+Proprietary NVIDIA + Broadcom STA (nouveau/brcm80211 defaults;
+DKMS modules are unsigned and Secure Boot lockdown refuses them —
+MOK enrolment path documented), firmware-qcom-soc (88 MiB .deb /
+298 MiB installed), marvell-prestera, netronome, server HBA/NIC
+(qlogic/netxen/cavium/myricom), TV/codec (siano/ivtv/samsung), b43
+installer (downloads/extracts at install time, cannot work
+offline/live), firmware-ipw2x00 (preinst requires accepting an
+Intel licence via debconf — the first stage-4 build failed on
+exactly that, "agree question could not be asked"; we do not
+pre-accept licences for the user, isenkram/apt offers it instead).
+
+### Proven in QEMU amd64 (screenshots in ../screenshots/0.1.2-dev/)
+
+Rebuilt dev ISO `markhor-os-0.1.2-dev-amd64.iso`, 1,680,945,152
+bytes, SHA-256
+`3608e85a71550d85ca1edc166f9f79d78f32ce6bfbca972dc022d54cc83c62d2`
+(squashfs 1,484,713,984 bytes; ISO is smaller than the stage-3 dev
+ISO despite +58 packages — squashfs recompression of the reused
+rootfs, package delta above is the measured one). OVMF secboot +
+Microsoft vars, q35/SMM, virtio-vga + virtio-net, TCG:
+
+- Live desktop reached with Secure Boot on
+  (amd64-drivers-live-desktop.png); `mokutil --sb-state` =
+  SecureBoot enabled, lockdown `none [integrity] confidentiality`,
+  `powerprofilesctl get` = balanced, 0 failed units
+  (amd64-drivers-checks.png).
+- `fwupdmgr get-devices` works in-guest: QEMU Virtual CPU, SBAT,
+  UEFI KEK/CA devices listed; gnome-firmware GUI opens and lists
+  the same devices (amd64-firmware-gui.png; "Firmware Metadata
+  Outdated / No Releases Available" — no LVFS refresh was run, the
+  guest has no proven egress).
+- `isenkram-lookup` exits 0 with no suggestions (VM hardware fully
+  covered); firmware files present in the live system
+  (/usr/lib/firmware/mediatek/, iwlwifi-*.ucode, …) and
+  drivers-and-firmware.md in /usr/share/markhor-os/.
+- virtio_gpu + virtio_net modules loaded; `dmesg` has no firmware
+  load failures; glxinfo reports llvmpipe / Mesa 25.0.7 (no virgl
+  on this host — software rendering in the VM, not a GPU claim).
+- CUPS active; `lpinfo -m` lists the new driver PPDs
+  (hpcups/gutenprint/escpr model directories present).
+- arm64 rebuilt too: `markhor-os-0.1.2-dev-arm64.iso`,
+  1,605,988,352 bytes, SHA-256
+  `26cc337f8e7c64b86d4502859542c3733072dbe0390c4ab82586ce9581bf60ce`
+  (1,319 packages, squashfs 1,406,263,296 bytes). Package parity
+  vs amd64 verified from both filesystem.packages manifests: only
+  arch-expected differences (kernel/GRUB/shim helpers, microcode,
+  intel-media-va-driver, thermald, x86 Xorg drivers). Squashfs
+  contents verified with unsquashfs (fwupdmgr, isenkram-lookup,
+  powerprofilesctl, boltctl, glxinfo, MT7922 firmware,
+  org.gnome.Firmware.desktop, lvfs.conf, drivers-and-firmware.md).
+  Booted in QEMU virt/cortex-a72 with AAVMF secboot + Microsoft
+  vars: live desktop, SecureBoot enabled, powerprofilesctl
+  balanced, 0 failed units, fwupdmgr lists QEMU Virtual Machine +
+  SBAT, isenkram-lookup exit 0 (arm64-drivers-live-desktop.png,
+  arm64-drivers-checks.png).
+- collect-hw-logs.sh gained VA-API/Vulkan/isenkram/firmware-package/
+  lsmod/power-profile/boltctl sections and was re-run in the build
+  sandbox: sections degrade gracefully when tools are absent,
+  hostname redaction verified.
+
+### Not proven -- plainly
+
+- **No real Wi-Fi, Bluetooth, GPU, audio, printer or Thunderbolt
+  hardware has run this image.** Firmware families present ≠ chip
+  tested; the hardware test kit remains the gate.
+- LVFS update download/apply (no guest egress), isenkram actually
+  installing a suggested package, firmware update on any real
+  device, nouveau on real NVIDIA hardware, Intel/AMD VA-API encode,
+  suspend/resume with the new daemons (stage 7).
+- The published 0.1.1 ISOs do not have any of this; unreleased dev
+  only.

@@ -40,15 +40,54 @@ cryptsetup-initramfs
 lvm2
 
 # --- firmware / microcode (non-free-firmware, see README) ---
+# Stage 4 audit (2026-12-26, docs/TESTING.md): firmware-linux already
+# pulled misc/mediatek/intel/nvidia firmware in as dependencies, but
+# implicitly -- every family is now listed explicitly so it can never
+# be autoremoved away and the coverage is readable here. Firmware
+# present is NOT hardware tested: no real Wi-Fi/GPU/audio chip has run
+# this image yet (docs/HARDWARE-TESTING.md is the gate).
 firmware-linux
+firmware-misc-nonfree
 firmware-iwlwifi
 firmware-realtek
 firmware-atheros
 firmware-brcm80211
-# firmware-amd-graphics: x86 GPUs
+firmware-mediatek
+firmware-intel-graphics
+firmware-intel-misc
+firmware-intel-sound
+firmware-nvidia-graphics
 firmware-sof-signed
-# intel-microcode: x86 only
-# amd64-microcode: x86 only
+# legacy / long-tail wireless + bluetooth + audio + wired families
+bluez-firmware
+atmel-firmware
+firmware-zd1211
+firmware-libertas
+firmware-ti-connectivity
+firmware-cirrus
+firmware-bnx2
+firmware-bnx2x
+firmware-ast
+# firmware-libertas Recommends firmware-marvell-prestera (58 MiB of
+# switch-ASIC firmware, not a desktop/laptop part): excluded below.
+# Deliberately NOT shipped (isenkram can suggest them online, see
+# README "Drivers and firmware"): firmware-qcom-soc (88 MiB .deb /
+# 298 MiB installed, Snapdragon SoCs), firmware-marvell-prestera,
+# firmware-netronome, server HBA/NIC firmware (qlogic/netxen/cavium/
+# myricom), TV/codec firmware (siano/ivtv/samsung), and the b43
+# installer (it downloads and extracts firmware at install time, so
+# it cannot work offline or in the live session), and
+# firmware-ipw2x00 (its preinst requires accepting an Intel licence
+# via debconf, which fails noninteractive builds -- proven in the
+# stage-4 build; we do not pre-accept licences for the user, so
+# isenkram/apt offers it and the user accepts it themselves). Proprietary NVIDIA
+# and Broadcom STA drivers are also not shipped: nouveau and
+# brcm80211 are the defaults, and DKMS-built modules are unsigned,
+# which Secure Boot kernel lockdown refuses (README documents the
+# MOK-enrolment path for users who choose them anyway).
+# firmware-amd-graphics arrives via firmware-linux-nonfree on arm64
+# too (x86 GPUs; harmless, kept for package parity). No CPU microcode
+# packages exist for arm64 in Debian.
 
 # --- X11 display stack (Markhor is X11; modesetting + vendor drivers) ---
 xserver-xorg-core
@@ -130,6 +169,23 @@ alsa-utils
 alsa-ucm-conf
 pavucontrol
 
+# --- driver/firmware detection + updates (stage 4) ---
+# fwupd + LVFS firmware updates; gnome-firmware is its GUI (only
+# ~1 MiB of .deb over fwupd alone, measured -- worth it until Markhor
+# Settings grows a firmware page; the desktop has none today).
+# isenkram suggests missing firmware/driver packages for inserted
+# hardware (GUI popup + isenkram-autoinstall-firmware CLI); it pulls
+# packagekit. bolt is Thunderbolt device authorisation (fwupd also
+# recommends it; explicit here). power-profiles-daemon: Markhor
+# Settings/session call powerprofilesctl, which was missing from the
+# OS -- the power-profile control was dead without it.
+gnome-firmware
+isenkram
+bolt
+power-profiles-daemon
+mesa-utils
+vulkan-tools
+
 # --- daily-driver apps not already in the Markhor .deb ---
 # Duplicates removed in 0.1.1 (Markhor 0.1.4.1 covers them; associations
 # in overlay etc/xdg/mimeapps.list): Evince and Ristretto -> Markhor
@@ -154,6 +210,16 @@ gparted
 cups
 cups-filters
 system-config-printer
+# non-driverless printers (driverless IPP Everywhere already works
+# via cups + ipp-usb + sane-airscan): Gutenprint (Canon/Epson/HP/...),
+# Epson ESC/P-R, Brother laser, HP hpcups, PDF printer. Not
+# printer-driver-all (foomatic database, +8 MiB) and not full hplip
+# (+10 MiB GUI/data); isenkram/apt can add them online.
+printer-driver-gutenprint
+printer-driver-escpr
+printer-driver-brlaser
+printer-driver-hpcups
+printer-driver-cups-pdf
 
 # --- fonts (Inter arrives as a Markhor dependency) ---
 fonts-noto-core
@@ -200,3 +266,4 @@ systemsettings-
 evince-
 mpv-
 ristretto-
+firmware-marvell-prestera-

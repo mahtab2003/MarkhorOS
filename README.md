@@ -60,8 +60,8 @@ lands, it will be one file in `/etc/apt/sources.list.d/` and a keyring in
 ### Non-free firmware, on by default — and reversible
 
 Wi-Fi, GPUs and sound on real laptops mostly do not work without non-free
-firmware, so Markhor OS ships it (Intel/AMD graphics, iwlwifi, Realtek,
-Atheros, Broadcom, SOF audio, CPU microcode) and enables Debian's
+firmware, so Markhor OS ships it (the full family list is under "Drivers
+and firmware" below) and enables Debian's
 `contrib non-free non-free-firmware` components. This is a deliberate
 hardware-support-over-purity choice, and it is yours to reverse: remove the
 `firmware-*` / microcode packages and trim the components in
@@ -89,7 +89,7 @@ second desktop, and the installer removes itself from the installed system.
 | Archives | Xarchiver, zip/unzip, 7zip | Right-click extract without GNOME's file-roller chain |
 | Network | NetworkManager + applet, BlueZ + Blueman | Markhor probes `nmcli`/`bluetoothctl`; GUIs as fallback |
 | Audio | PipeWire + WirePlumber, pavucontrol | `pactl`/`amixer` included because Markhor probes them |
-| Printing | CUPS + cups-filters + system-config-printer, Avahi | Driverless IPP printing works out of the box; socket-activated, so it costs no boot time. Vendor driver packs (gutenprint etc.) are one `apt install` away |
+| Printing | CUPS + cups-filters + system-config-printer, Avahi, Gutenprint/Epson ESC-P-R/Brother laser/HP hpcups/PDF drivers, sane-airscan + ipp-usb | Driverless IPP printing and scanning out of the box, plus the common vendor driver packs for non-driverless printers; socket-activated, so it costs no boot time |
 | Fonts | Inter (Markhor's), Noto core + colour emoji, DejaVu, Liberation | Good coverage without the full Noto set (hundreds of MB) |
 | Disks | GParted, udisks2, exFAT/NTFS/btrfs/XFS tools | A daily driver must read the USB stick you hand it |
 | Keyring | gnome-keyring + Seahorse | Browser/SSH secrets need somewhere to live |
@@ -102,6 +102,57 @@ Thunderbird, GIMP, Flatpak/Snap, an SSH server, games, and every language's
 translations (the image is English-only; see known limits). `preload` is
 also deliberately absent: it spends RAM guessing which apps you will open;
 zram plus the kernel page cache do the useful part without a daemon.
+
+## Drivers and firmware
+
+**Firmware present is not hardware tested.** No Markhor OS image has run
+on real hardware yet (see Known limits); the table below is what Debian
+firmware/drivers are in the image so a real machine has the best chance
+in the live session, not a tested-support claim. The same text ships in
+the OS at `/usr/share/markhor-os/drivers-and-firmware.md`, and
+[`docs/HARDWARE-TESTING.md`](docs/HARDWARE-TESTING.md) is how a real
+machine gets reported. This coverage landed in the unreleased 0.1.2-dev
+builders (2026-12-26, stage 4 in `docs/TESTING.md`); the published
+0.1.1 ISOs have the smaller original firmware set and none of
+fwupd/isenkram/printer-driver additions.
+
+| Area | In the image (0.1.2-dev builders) | Notes |
+| --- | --- | --- |
+| Wi-Fi | Intel iwlwifi, Qualcomm Atheros (ath9k/10k/11k/12k), Broadcom/Cypress brcm80211, MediaTek/Ralink mt76 (incl. MT7921/MT7922), Realtek rtlwifi/rtw88/rtw89, Marvell Libertas, TI Connectivity, Zydas zd1211, Atmel, `firmware-misc-nonfree` | Chip families covered by Debian firmware packages; none tested on real hardware |
+| Bluetooth | Intel (in misc-nonfree), Realtek, Atheros, MediaTek, Broadcom (`bluez-firmware`), TI | BlueZ + Blueman already shipped |
+| Graphics | Mesa OpenGL/Vulkan/VA-API (Intel/AMD/NVIDIA-nouveau), `firmware-{amd,intel,nvidia}-graphics`, Xorg vendor drivers, Intel VA-API driver (amd64), `glxinfo`/`vulkaninfo`/`vainfo` | **Proprietary NVIDIA driver is not shipped** — nouveau is the default (see Secure Boot below) |
+| Audio | Intel SOF signed, `firmware-intel-sound`, Cirrus Logic, Realtek codecs | PipeWire/WirePlumber |
+| CPU microcode | `intel-microcode` + `amd64-microcode` (amd64) | No arm64 equivalent exists in Debian |
+| Wired | Realtek, Broadcom NetXtreme bnx2/bnx2x, ASpeed, plus in-kernel drivers needing no firmware | Server HBA/NIC firmware (qlogic/netxen/cavium/myricom) not shipped |
+| Printers/scanners | Driverless IPP + sane-airscan/ipp-usb, Gutenprint, Epson ESC/P-R, Brother brlaser, HP hpcups, PDF printer | Not printer-driver-all (foomatic) or full hplip; both are one apt install away |
+| Firmware updates | fwupd + LVFS remote (enabled), `gnome-firmware` GUI ("Firmware" app) | Markhor Settings has no firmware page yet — known desktop dependency; vendor LVFS participation varies |
+| Missing-driver detection | isenkram (GUI popup on insertion + `isenkram-autoinstall-firmware`/`isenkram-lookup`) | Suggests packages; installs only with network + your confirmation |
+| Thunderbolt / power | bolt (`boltctl`), power-profiles-daemon (Markhor Settings/session call `powerprofilesctl` — it was missing, so the power-profile control was dead), thermald (amd64) | |
+
+Deliberately not shipped, with reasons: proprietary NVIDIA and Broadcom
+STA (wl) drivers (nouveau/brcm80211 defaults; DKMS-built modules are
+unsigned — below); `firmware-qcom-soc` (Snapdragon, 298 MiB installed),
+`firmware-marvell-prestera` (switch ASICs, excluded even though
+firmware-libertas recommends it), `firmware-netronome`, TV/codec
+firmware (siano/ivtv/samsung); the b43 installer (downloads/extracts
+firmware at install time — cannot work offline or live) and
+firmware-ipw2x00 (requires accepting an Intel licence in its preinst;
+we do not pre-accept licences, so isenkram/apt offers it and you accept
+it yourself); fingerprint support (`fprintd` — Markhor Settings has no
+enrolment UI yet, so the daemon alone would be a dead feature; known
+desktop dependency).
+
+### Secure Boot and kernel modules
+
+The stock path needs no key enrolment: Microsoft-signed shim →
+Debian-signed GRUB → Debian-signed kernel, and every in-tree driver is
+signed by Debian. With Secure Boot on, the kernel runs in lockdown and
+**refuses unsigned kernel modules** — anything DKMS builds on your
+machine (proprietary NVIDIA, Broadcom STA, VirtualBox, out-of-tree
+Wi-Fi drivers) will not load until you enrol your own MOK key
+(`mokutil --import`, reboot, enrol in MokManager) and sign the modules,
+or turn Secure Boot off and lose the verified boot chain. Prefer the
+in-tree driver where one exists.
 
 ## Security defaults (0.1.1) — sane desktop defaults, not a hardened server
 

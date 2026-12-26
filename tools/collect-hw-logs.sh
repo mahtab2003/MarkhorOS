@@ -171,6 +171,8 @@ note "Display connectors"
 } 2>&1 | redact >> "$REPORT"
 section "X11 display" xrandr --query
 section "GPU renderer" glxinfo -B
+section "VA-API drivers" vainfo
+section "Vulkan summary" vulkaninfo --summary
 
 section "Audio sinks" pactl list short sinks
 section "Audio sources" pactl list short sources
@@ -194,6 +196,13 @@ note "Battery and power supplies (no serials)"
 } 2>&1 | redact >> "$REPORT"
 
 section "Firmware devices (fwupd)" fwupdmgr get-devices
+section "Missing firmware/driver suggestions (isenkram, local only)" \
+    isenkram-lookup
+section "Installed firmware packages" \
+    sh -c "dpkg-query -W -f='\${Package} \${Version}\n' 'firmware-*' '*-microcode' bluez-firmware atmel-firmware 2>/dev/null"
+section "Loaded kernel modules" lsmod
+section "Power profile" powerprofilesctl get
+section "Thunderbolt devices" boltctl list
 section "Printers" lpstat -t
 section "Failed systemd units" systemctl --failed --no-pager
 

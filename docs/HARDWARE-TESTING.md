@@ -214,7 +214,10 @@ Machine (no serial numbers, please):
 
 [`tools/collect-hw-logs.sh`](../tools/collect-hw-logs.sh) gathers
 diagnostics — hardware lists, network/display/audio/battery state,
-failed units, kernel and journal errors — into a text file and tarball
+GPU/VA-API/Vulkan renderer, fwupd firmware devices, isenkram
+missing-driver suggestions, installed firmware packages, loaded kernel
+modules, power profile, Thunderbolt devices, failed units, kernel and
+journal errors — into a text file and tarball
 in your home directory. It redacts hostname, username, home path, MAC
 and IP addresses, UUIDs and serial numbers, asks for no sudo, and sends
 nothing over the network.
@@ -242,6 +245,14 @@ anything you had to change in firmware, and the log report if you
 collected one. A photo of the screen is genuinely useful if boot fails
 before the desktop — but check it does not show serial-number stickers
 or anything personal.
+
+What firmware/drivers the image carries (and what it deliberately does
+not — proprietary NVIDIA, fingerprint readers, very large SoC
+firmware) is listed in the README "Drivers and firmware" matrix; the
+same text ships in the OS at
+`/usr/share/markhor-os/drivers-and-firmware.md` (0.1.2-dev builders
+onward). Firmware present in the image is not a tested-support claim —
+your report is what turns a chip family from "covered" into "tested".
 
 Thank you. Real hardware is the gate this project has not passed yet,
 and reports like yours are how it gets passed honestly.
