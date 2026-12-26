@@ -784,3 +784,34 @@ TCG, user networking:
   installed-reboot firewall persistence, OpenConnect against a
   real gateway (plugin present, no fixture import format exists).
 - The published 0.1.1 ISOs have none of this; unreleased dev only.
+
+## Signed repo + rollback — design + local proof (2026-12-26, NOT a release)
+
+Design: docs/SIGNED-REPO-DESIGN.md. **Nothing is published and no
+production key exists** — signing-key custody is Mehtab's decision and
+blocks implementation. No ISO preconfigures a Markhor source.
+
+Local proof only: throwaway TEST ed25519 key in /tmp (labelled DO NOT
+TRUST, 1-day expiry, shredded after), dists-style repo built with
+apt-ftparchive, served on 127.0.0.1, consumed by a disposable copy of
+the build chroot (markhor 0.1.4.1 preinstalled, Debian sources disabled
+inside the copy, exact deb822 Signed-By source + pinning from the
+design). Pool: dummy markhor-test 1.0/2.0, shadow hello 9999, real
+markhor 0.1.4 + 0.1.4.1 amd64 debs. 13/13 checks passed: signed
+InRelease accepted; markhor* pin 990, shadow package pin -1/no
+candidate/install refused; install 1.0, upgrade 2.0, rollback by
+explicit version and by pin-1001; **real desktop downgrade
+0.1.4.1 -> 0.1.4 -> 0.1.4.1** with hold/kept-back verified; tampered
+.deb rejected on hash; unsigned repo rejected; wrong-key signature
+rejected. Harness defects found en route (umask 0007 package build,
+leftover test HTTP server serving a stale repo) are recorded in the
+design doc section 10.
+
+### Not proven -- plainly
+
+- No real repo, key, hosting, or client configuration exists. Absolute
+  Filename pool URLs, GitHub Pages/Releases serving, arm64 client,
+  downgrade under a running session, unattended-upgrades behaviour and
+  keyring rotation are all implementation-step verifications.
+- The published 0.1.1 ISOs have none of this; desktop updates remain
+  manual .deb installs from GitHub Releases.

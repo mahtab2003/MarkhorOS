@@ -55,7 +55,12 @@ not preconfigure it** — shipping a source line pointing at nothing would
 break `apt update` for everyone. Until it exists, update the desktop by
 installing a newer Markhor `.deb` from the Markhor releases. When the repo
 lands, it will be one file in `/etc/apt/sources.list.d/` and a keyring in
-`/usr/share/keyrings/`; nothing else in the system needs to change.
+`/usr/share/keyrings/`; nothing else in the system needs to change. The
+design — hosting, signing-key custody options, pinning that stops the
+Markhor repo shadowing any Debian package, and rollback — is in
+[`docs/SIGNED-REPO-DESIGN.md`](docs/SIGNED-REPO-DESIGN.md), with a local
+proof (throwaway test key, nothing published) recorded there. It waits on
+the maintainer's key-custody decision; no production key exists yet.
 
 ### Non-free firmware, on by default — and reversible
 
