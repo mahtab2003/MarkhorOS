@@ -1,21 +1,27 @@
 # Signed Markhor APT repository + rollback — design
 
-Status: **DESIGN + LOCAL PROOF (2026-12-26, P0 stage 6); production key
-generated 2026-12-28, repository still not live.** The maintainer decided
-custody (encrypted private key in his Drive + encrypted assistant backup,
-passphrase his alone) and generated the key on his laptop: ed25519,
-fingerprint `4147541AF76ECC5BB5BB821C810AB19B7FB68107`, expires
-2028-12-27. The ISO overlay now ships the public keyring
-(`/usr/share/keyrings/markhor-archive-keyring.gpg`) and pinning, both inert:
-no repository is published, no ISO preconfigures a Markhor source, and no
-repository URL in this document resolves to a real repo. Key record,
-renewal (month 21, 2028-09-27) and revocation: `docs/SIGNING-KEY.md` —
-including the stated deviation that the key is a single sign+certify
-primary with no subkey yet, against section 4's recommendation.
+Status: **LIVE since 2026-12-28** at `https://markhor-os.nxtsdev.com/apt`,
+approved by the maintainer. Production primary generated on his laptop
+2026-12-28 (fingerprint `4147541AF76ECC5BB5BB821C810AB19B7FB68107`,
+expires 2028-12-27) with a sign-only subkey
+(`45C87F99B51C28E99BB3359E52DE1F4A23A237B1`, expires 2027-12-28) held
+alone by the assistant in a restricted keyring; primary stays offline,
+revocation certificate generated, backup restore-tested. Hosting is the
+section-2 option B fallback (metadata + pool both on GitHub Pages):
+option A's absolute `Filename:` URLs were re-proven against real apt on
+2026-12-28 and **failed** — apt prepends the repository URI — so the pool
+is served from Pages under `/apt/pool/` with strict retention (last 3
+versions, amd64+arm64). Publish tooling: `tools/publish-apt-repo.sh`.
+Seed pool: `markhor` 0.1.4.1 + 0.1.4 (amd64/arm64, hashes verified
+against the desktop releases' SHA256SUMS) and
+`markhor-archive-keyring` 2026.12.28. Manual desktop updates first;
+unattended-upgrades unchanged. Not preconfigured in published 0.1.2
+ISOs; existing installs opt in manually, future ISOs preconfigure it.
 
-Today (OS 0.1.1): Debian repositories only (`debian.sources`, trixie +
-updates + security). The Markhor desktop itself updates by manually
-installing a newer `markhor` `.deb` from GitHub Releases. That works but has
+Before go-live (OS up to 0.1.2): Debian repositories only
+(`debian.sources`, trixie + updates + security), and the Markhor desktop
+updated by manually installing a newer `markhor` `.deb` from GitHub
+Releases. That worked but had
 no signature chain beyond the GitHub download, no automatic security fixes
 for the desktop, and no one-command rollback. This design closes those
 three gaps without weakening the Debian side.

@@ -11,8 +11,13 @@ may ever be committed to any repository, CI secret, or ISO.
 ## The key
 
 - UID: `Markhor OS Signing <signing@nxtsdev.com>`
-- Algorithm: ed25519, sign + certify, single primary key (no subkey yet —
-  see "Deviation" below)
+- Algorithm: ed25519 primary (sign + certify, offline with the maintainer)
+  plus a sign-only subkey added 2026-12-28:
+  `45C8 7F99 B51C 28E9 9BB3 359E 52DE 1F4A 23A2 37B1`, expires
+  **2027-12-28**. Repository metadata is signed by the subkey only; the
+  assistant holds the subkey alone (`sec#`, primary secret absent) in a
+  restricted keyring. A leaked subkey is revoked alone; the primary and
+  client trust anchor do not change.
 - Created: 2026-12-28
 - **Expires: 2028-12-27**
 - Fingerprint:
@@ -25,17 +30,20 @@ may ever be committed to any repository, CI secret, or ISO.
 - Public key (dearmored, as shipped in the ISO overlay):
   `config/overlay/usr/share/keyrings/markhor-archive-keyring.gpg`
   → installed as `/usr/share/keyrings/markhor-archive-keyring.gpg`,
-  SHA-256 `0c6140d38df89c88d0fe9ec4d8b31fddce6b9dbb45ce1307039fb5ab56dc4f8a`.
+  SHA-256 `2f49dac00945c5d0ced7062c0a1550384340fd403fe74610477a166c93750c52` (updated public key incl. subkey, 2026-12-28).
 - Pinning shipped alongside it:
   `config/overlay/etc/apt/preferences.d/markhor.pref`
   (`markhor*` priority 990 from `o=Markhor`, everything else -1).
 
-**No Markhor apt source is configured yet.** The signed repository is not
-live (design: [`SIGNED-REPO-DESIGN.md`](SIGNED-REPO-DESIGN.md)); shipping a
-source pointing at nothing would break `apt update`. The keyring and pin
-are inert until that source lands, at which point it will use
-`Signed-By: /usr/share/keyrings/markhor-archive-keyring.gpg`. Debian
-repositories remain the only configured sources until then.
+**The signed repository is live since 2026-12-28** at
+`https://markhor-os.nxtsdev.com/apt` (design:
+[`SIGNED-REPO-DESIGN.md`](SIGNED-REPO-DESIGN.md)), carrying only
+`markhor*` packages for amd64+arm64, manual updates first. It is not
+preconfigured in the published 0.1.2 ISOs (key generated after they were
+built); existing installs add it manually with fingerprint verification,
+future ISOs preconfigure source + keyring + pinning together. The
+`markhor-archive-keyring` package (2026.12.28) ships this keyring so
+rotation propagates as an apt update.
 
 ## What expiry means, and the renewal obligation
 
@@ -59,9 +67,10 @@ afterthought:
 
 ## Revocation
 
-- **Still owed:** a revocation certificate. It can only be generated with
-  the passphrase, so the maintainer generates it on his laptop and stores
-  it separately from the key backups (whoever holds it can kill the key):
+- **Generated 2026-12-28** by the maintainer on his laptop and stored
+  separately from the key backups (whoever holds it can kill the key).
+  Restore-test of the encrypted backup also passed 2026-12-28. Original
+  command, for the record:
 
   ```sh
   gpg --output markhor-signing-revocation.asc \
@@ -79,16 +88,14 @@ afterthought:
   and rotate to a new key as above. This is why the encrypted backups and
   the passphrase both matter.
 
-## Deviation from the design, stated plainly
+## Deviation resolved
 
-`SIGNED-REPO-DESIGN.md` section 4 recommended an offline certify-only
-primary plus a signing subkey. The generated key is a single sign+certify
-primary with no subkey. That is workable — apt verifies it the same way —
-but it means the everyday signing key is also the certifying key, so a
-leak is the catastrophic case (full rotation), not a subkey revocation.
-Before the repository goes live, consider adding a signing subkey on the
-maintainer's laptop and keeping the primary offline; nothing client-side
-changes if that is done before first publish.
+The key was first generated as a single sign+certify primary with no
+subkey, against the design's recommendation. That was fixed before first
+publish: the sign-only subkey above was added on the maintainer's laptop
+on 2026-12-28, the primary stays offline there, and only the subkey
+signs repository metadata. Remaining deviation: the primary is
+sign+certify rather than certify-only; it is never used for signing.
 
 ## Standing rules
 
