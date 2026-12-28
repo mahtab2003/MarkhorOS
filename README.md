@@ -17,6 +17,17 @@ Interest, Inc.; this project is not affiliated with or endorsed by Debian.
 > first, and do not use it for anything where failure would actually hurt.
 > If it breaks, you get to keep both pieces — and a bug report is welcome.
 
+## Download
+
+Latest release: **Markhor OS 0.1.2 "trust"** (28 December 2026) —
+amd64 and arm64 ISOs with SHA-256 checksums on
+[GitHub Releases](https://github.com/mahtab2003/MarkhorOS/releases/tag/v0.1.2),
+details and known issues on the
+[website](https://markhor-os.nxtsdev.com/downloads.html).
+**Real hardware is untested**: 0.1.2 was audited in QEMU only and
+published for hardware testing after the owner overrode the
+real-hardware gate on 27 December 2026. An override is not proof.
+
 ## What you get
 
 - Debian stable (the build verifies the current stable codename from the
@@ -258,7 +269,9 @@ the OS at `/usr/share/markhor-os/networking-vpn-firewall.md`.
   Debian's guided encrypted layout) and manual dual-boot installs
   are QEMU-proven on amd64 in 0.1.2 (see `docs/AUDIT-0.1.2.md`) —
   not on real hardware, and **Windows dual-boot is not proven** (no
-  NTFS/BitLocker test). The older 0.1.1 ISOs do not have this layout. If you lose an encryption passphrase, the
+  NTFS/BitLocker test). The install-alongside option is untested, and
+  arm64 encrypted graphical unlock is unproven in QEMU (serial-console
+  unlock only). The older 0.1.1 ISOs do not have this layout. If you lose an encryption passphrase, the
   data is unrecoverable; there is no reset.
 - amd64 and arm64 (UEFI) ISOs; no Raspberry Pi image yet, and armhf/i386
   are desktop-.deb only. X11 only — Markhor is an X11 desktop; there is no Wayland
