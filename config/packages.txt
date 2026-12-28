@@ -132,7 +132,7 @@ dconf-service
 fontconfig
 
 # --- security defaults (see README "Security defaults") ---
-# Stage 5 (0.1.2-dev): firewalld on its nftables backend replaces
+# Stage 5 (0.1.2): firewalld on its nftables backend replaces
 # the static 0.1.1 nftables.conf (same default-drop incoming, see
 # overlay etc/firewalld/zones/public.xml) because Markhor Settings
 # has no firewall page and users need a GUI that can open a port
@@ -160,7 +160,7 @@ apparmor
 network-manager
 network-manager-gnome
 wpasupplicant
-# Stage 5 VPN (0.1.2-dev): OpenVPN + OpenConnect (Cisco AnyConnect/
+# Stage 5 VPN (0.1.2): OpenVPN + OpenConnect (Cisco AnyConnect/
 # GlobalProtect-style) NetworkManager plugins; OpenVPN gets its
 # GNOME editor (nm-connection-editor import/edit GUI; Markhor
 # Settings lists and connects VPNs but has no import UI -- desktop

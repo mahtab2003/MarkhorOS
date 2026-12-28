@@ -12,15 +12,15 @@ Markhor OS is a hobby project, written with AI-assisted coding, under
 GPL-3.0, with **no warranty and no liability** for data loss or damage.
 Read the warnings below before you write anything to a disk.
 
-Current images (Markhor OS 0.1.1, Markhor desktop 0.1.4.1, Debian 13.8):
+Current images (Markhor OS 0.1.2, Markhor desktop 0.1.4.1, Debian 13.8):
 
 | Image | For | Size | SHA-256 |
 | --- | --- | --- | --- |
-| `markhor-os-0.1.1-amd64.iso` | 64-bit PCs, BIOS or UEFI | 1,614,348,288 bytes | `22bdab6f8944a67a5489a020171f0ff217097a440a86c527b0922a41da09c821` |
-| `markhor-os-0.1.1-arm64.iso` | 64-bit ARM, UEFI only (not a Raspberry Pi image) | 1,577,863,168 bytes | `06150cefcacda806a3da3466f7a2098325bac106fb95425259756b22557d050c` |
+| `markhor-os-0.1.2-amd64.iso` | 64-bit PCs, BIOS or UEFI | 1,691,359,232 bytes | `9410128df665dd202856bef2784161638f915f4b7a8fc1afb4a152a33ec24934` |
+| `markhor-os-0.1.2-arm64.iso` | 64-bit ARM, UEFI only (not a Raspberry Pi image) | 1,619,150,848 bytes | `55b73ece3cc2e5c725e786c813abb78221c319841c67083316763f5beba20def` |
 
 Download from the
-[v0.1.1 GitHub release](https://github.com/mahtab2003/MarkhorOS/releases/tag/v0.1.1).
+[v0.1.2 GitHub release](https://github.com/mahtab2003/MarkhorOS/releases/tag/v0.1.2).
 You need a USB stick of 4 GB or more (8 GB is comfortable).
 **Writing the ISO erases the stick completely.**
 
@@ -33,25 +33,25 @@ Do not boot an image that fails verification.
 Linux:
 
 ```sh
-sha256sum markhor-os-0.1.1-amd64.iso
+sha256sum markhor-os-0.1.2-amd64.iso
 ```
 
 macOS:
 
 ```sh
-shasum -a 256 markhor-os-0.1.1-amd64.iso
+shasum -a 256 markhor-os-0.1.2-amd64.iso
 ```
 
 Windows (PowerShell):
 
 ```powershell
-Get-FileHash .\markhor-os-0.1.1-amd64.iso -Algorithm SHA256
+Get-FileHash .\markhor-os-0.1.2-amd64.iso -Algorithm SHA256
 ```
 
 Windows (Command Prompt):
 
 ```bat
-certutil -hashfile markhor-os-0.1.1-amd64.iso SHA256
+certutil -hashfile markhor-os-0.1.2-amd64.iso SHA256
 ```
 
 ## 2. Write the USB stick
@@ -68,7 +68,7 @@ destroys its data:
 
 ```sh
 lsblk                      # find the USB stick, e.g. /dev/sdX (check size/model)
-sudo dd if=markhor-os-0.1.1-amd64.iso of=/dev/sdX bs=4M status=progress oflag=sync
+sudo dd if=markhor-os-0.1.2-amd64.iso of=/dev/sdX bs=4M status=progress oflag=sync
 sync
 ```
 
@@ -88,7 +88,7 @@ balenaEtcher is the easy route. Or `dd`:
 ```sh
 diskutil list              # find the stick, e.g. /dev/disk4 (check size/model)
 diskutil unmountDisk /dev/disk4
-sudo dd if=markhor-os-0.1.1-amd64.iso of=/dev/rdisk4 bs=4m
+sudo dd if=markhor-os-0.1.2-amd64.iso of=/dev/rdisk4 bs=4m
 diskutil eject /dev/disk4
 ```
 
@@ -96,14 +96,16 @@ Note the `r` in `/dev/rdisk4` for the write (raw device, much faster),
 and that the disk number must be the stick's — verify by size and model
 in `diskutil list` before pressing Enter.
 
-## 3. Boot it — Secure Boot must be off
+## 3. Boot it — Secure Boot
 
-**Secure Boot must be turned off to boot the ISO.** The live boot loader
-is unsigned; with Secure Boot on, most firmware will refuse the stick or
-show a security violation. This is a known, stated limitation of the
-current image. (The installed system receives Debian's signed shim and
-GRUB, but installed boot on real hardware is part of what is unproven —
-please report what your machine does either way.)
+**0.1.2 supports Secure Boot**: the ISO boots through Debian's signed
+shim, signed GRUB and signed kernel, proven in QEMU with Microsoft
+keys on both architectures. Real firmware is exactly what is
+unproven — if your machine refuses the stick with Secure Boot on,
+that is a valuable report; note the exact firmware message, then
+try with Secure Boot off and say whether that worked. (The older
+0.1.1 image does need Secure Boot off; its live boot loader is
+unsigned.)
 
 Restart with the stick inserted and open the firmware boot menu, then
 choose the USB stick (UEFI entry preferred on amd64; the arm64 image is
@@ -122,7 +124,7 @@ first screen usually says:
 | Microsoft Surface | Volume-down + Power | Volume-up + Power |
 | Generic / self-built | F8, F11 or F12 | Del or F2 |
 
-Secure Boot is switched off in firmware setup, usually under a
+Secure Boot is switched in firmware setup, usually under a
 "Security" or "Boot" tab. Some machines also need "Fast Boot" off for
 the boot menu to see the stick. Write down anything you had to change —
 that is report material.
@@ -144,27 +146,21 @@ something is broken live, it will be broken installed.
 > say otherwise. Back up anything you care about, on media that is not
 > in the machine, before installing anywhere.
 >
-> Erase-disk in the installer does exactly what it says. Dual-boot
-> ("install alongside") and encrypted (LUKS) installs are **not proven**
-> in this release — do not test them on a disk holding an operating
-> system or data you need. If you test them at all, use a disk you can
-> afford to wipe completely, and say so in your report.
->
-> Status since 0.1.1 (unreleased 0.1.2-dev builders, QEMU amd64 only,
-> see `docs/TESTING.md`): LUKS2 erase-disk install with unencrypted
-> ESP + /boot and a visible Plymouth unlock prompt, and manual
-> dual-boot into free space reusing an existing ESP, are proven in a
-> VM against a marker fixture. That is **not** proof on real
-> hardware and **not** Windows dual-boot: NTFS resizing, BitLocker
-> and Windows Boot Manager are untested. If you ever dual-boot with
-> Windows on a spare disk: shrink the Windows partition from inside
-> Windows first, save your BitLocker recovery key somewhere off the
+> Erase-disk in the installer does exactly what it says. An
+> "install alongside" option may appear when a shrinkable partition
+> exists — it is **unproven**, do not use it on a disk you need.
+> Encrypted (LUKS) and manual dual-boot
+> installs are proven only in QEMU (see `docs/AUDIT-0.1.2.md`) —
+> **not on real hardware and not with Windows**: NTFS resizing,
+> BitLocker and Windows Boot Manager are untested. Do not test them
+> on a disk holding an operating system or data you need. If you
+> test them at all, use a disk you can afford to wipe completely,
+> and say so in your report. If you ever dual-boot with Windows on
+> a spare disk: shrink the Windows partition from inside Windows
+> first, save your BitLocker recovery key somewhere off the
 > machine (and expect BitLocker to ask for it after boot changes),
 > turn off Fast Startup, and back up first. Encrypted installs:
 > losing the passphrase means losing the data — no reset exists.
-> Secure Boot interaction: published 0.1.1 needs Secure Boot off;
-> the dev signed chain boots and installs with Secure Boot on in
-> QEMU, unproven on real firmware.
 
 The installer is Calamares: "Install Markhor OS" in the live session.
 After installing, remove the stick and boot the installed system; that
@@ -186,7 +182,7 @@ Machine (no serial numbers, please):
 | RAM | |
 | GPU | |
 | Wi-Fi chip (if known) | |
-| Firmware | UEFI / BIOS, Secure Boot off confirmed: yes/no |
+| Firmware | UEFI / BIOS, Secure Boot on/off (0.1.2 supports on; note which you used) |
 | Image tested | amd64 / arm64, checksum verified: yes/no |
 | Session | Live / installed (spare disk) |
 
@@ -209,8 +205,8 @@ Machine (no serial numbers, please):
 | 15 | Printing | Printer discovered (USB or network), test page prints | | |
 | 16 | Install (spare disk only) | Calamares completes; note partitioning choice | | |
 | 17 | Installed boot | Stick removed, machine boots to login, your user logs in, desktop works | | |
-| 18 | Firewall (0.1.2-dev+) | Firewall app opens, shows default zone `public`; `firewall-cmd --state` says running | | |
-| 19 | VPN (0.1.2-dev+, if you have one) | Import your WireGuard/OpenVPN config (Advanced Network Configuration), connect from Settings → Network, browse; note type only, never credentials | | |
+| 18 | Firewall (0.1.2+) | Firewall app opens, shows default zone `public`; `firewall-cmd --state` says running | | |
+| 19 | VPN (0.1.2+, if you have one) | Import your WireGuard/OpenVPN config (Advanced Network Configuration), connect from Settings → Network, browse; note type only, never credentials | | |
 | 20 | Captive portal (if available) | Join a portal network (hotel/café), browser reaches the login page | | |
 
 ## 7. Collect logs (anonymised)
@@ -225,12 +221,11 @@ in your home directory. It redacts hostname, username, home path, MAC
 and IP addresses, UUIDs and serial numbers, asks for no sudo, and sends
 nothing over the network.
 
-The script is not inside the 0.1.1 ISO (it was added after that
-release). Copy it onto a second stick, or in the live session download
-it from this repository, then:
+The script is inside the 0.1.2 image (it was not in 0.1.1). In the
+live or installed session run:
 
 ```sh
-bash collect-hw-logs.sh
+bash /usr/share/markhor-os/collect-hw-logs.sh
 ```
 
 It prints exactly what it collected and where the report is. **Open the
@@ -253,8 +248,7 @@ What firmware/drivers the image carries (and what it deliberately does
 not — proprietary NVIDIA, fingerprint readers, very large SoC
 firmware) is listed in the README "Drivers and firmware" matrix; the
 same text ships in the OS at
-`/usr/share/markhor-os/drivers-and-firmware.md` (0.1.2-dev builders
-onward). Firmware present in the image is not a tested-support claim —
+`/usr/share/markhor-os/drivers-and-firmware.md` (0.1.2 onward). Firmware present in the image is not a tested-support claim —
 your report is what turns a chip family from "covered" into "tested".
 
 Thank you. Real hardware is the gate this project has not passed yet,

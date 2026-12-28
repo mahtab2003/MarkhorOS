@@ -1,0 +1,6 @@
+# Markhor OS: GTK4's default GL renderer (GSK) segfaults or renders
+# blank text on some virtual/weak GPUs (proven in QEMU: gnome-firmware
+# crashed on launch, worked with the cairo renderer). Default to the
+# cairo renderer; users with good GPUs can override by exporting
+# GSK_RENDERER=gl before the session or in ~/.profile.
+export GSK_RENDERER="${GSK_RENDERER:-cairo}"

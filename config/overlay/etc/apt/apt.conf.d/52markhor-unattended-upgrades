@@ -1,4 +1,4 @@
-// Markhor OS (0.1.1): unattended-upgrades takes the Debian security
+// Markhor OS (0.1.2): unattended-upgrades takes the Debian security
 // suite only -- not trixie-updates, not backports, nothing else.
 // Signed Debian repositories only, as shipped in debian.sources.
 Unattended-Upgrade::Origins-Pattern {

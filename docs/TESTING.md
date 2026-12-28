@@ -788,7 +788,7 @@ TCG, user networking:
 ## Signed repo + rollback — design + local proof (2026-12-26, NOT a release)
 
 Design: docs/SIGNED-REPO-DESIGN.md. **Nothing is published and no
-production key exists** — signing-key custody is Mehtab's decision and
+production key exists** — signing-key custody is the owner's decision and
 blocks implementation. No ISO preconfigures a Markhor source.
 
 Local proof only: throwaway TEST ed25519 key in /tmp (labelled DO NOT
@@ -815,3 +815,14 @@ design doc section 10.
   keyring rotation are all implementation-step verifications.
 - The published 0.1.1 ISOs have none of this; desktop updates remain
   manual .deb installs from GitHub Releases.
+
+## Markhor OS 0.1.2 release audit (2026-12-27 to 2026-12-28)
+
+Clean rebuilds both arches, one-by-one audit in
+[`AUDIT-0.1.2.md`](AUDIT-0.1.2.md): 45 PASS (2 FAILs fixed and
+retested: HW collector hang, gnome-firmware GTK4 GL crash) /
+7 PARTIAL / 6 UNTESTABLE / 0 FAIL open, out of 58 rows.
+Real hardware remains untested by owner override. Arm64 LUKS
+graphical unlock is unproven in QEMU (serial-console unlock
+proven); amd64 LUKS is fully proven. Signed Markhor repo not
+enabled; Debian repos default.

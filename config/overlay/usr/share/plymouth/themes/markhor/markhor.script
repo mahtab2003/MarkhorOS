@@ -1,4 +1,4 @@
-# Markhor OS Plymouth theme (0.1.1): logo fading in on near-black,
+# Markhor OS Plymouth theme (0.1.2): logo fading in on near-black,
 # gently breathing, with a thin progress line under it fed by
 # Plymouth's real boot-progress callback (not a fake timer: the line
 # only moves when Plymouth reports progress; if it never reports,

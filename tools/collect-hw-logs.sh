@@ -75,7 +75,13 @@ section() {
         printf '\n===== %s =====\n' "$title"
         printf '$ %s\n' "$*"
         if command -v "$1" >/dev/null 2>&1; then
-            "$@" 2>&1 | redact
+            # A hung diagnostic (fwupd/Vulkan under a sick driver) must
+            # not hang the whole report: cap each section at 30s.
+            if command -v timeout >/dev/null 2>&1; then
+                timeout 30 "$@" 2>&1 | redact
+            else
+                "$@" 2>&1 | redact
+            fi
         else
             printf '(not available: %s)\n' "$1"
         fi

@@ -11,11 +11,11 @@ on:
       tag:
         description: Release tag
         required: true
-        default: v0.1.1
+        default: v0.1.2
       filename:
         description: Final asset filename
         required: true
-        default: markhor-os-0.1.1-arm64.iso
+        default: markhor-os-0.1.2-arm64.iso
       sha256:
         description: Expected SHA-256 of the reassembled file
         required: true

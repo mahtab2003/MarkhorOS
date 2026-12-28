@@ -20,17 +20,17 @@ Interest, Inc.; this project is not affiliated with or endorsed by Debian.
 ## What you get
 
 - Debian stable (the build verifies the current stable codename from the
-  mirror; the 0.1.1 ISO is Debian 13.8 "trixie", Markhor desktop 0.1.4.1):
+  mirror; the 0.1.2 ISOs are Debian 13.8 "trixie", Markhor desktop 0.1.4.1):
   amd64 hybrid ISO that boots on BIOS and UEFI, plus an arm64 UEFI-only
   ISO for virtual machines and UEFI ARM systems (not a Raspberry Pi
-  image). **Secure Boot must be off to boot the published 0.1.1 ISOs**
-  (their live GRUB is unsigned). The builders in this repository now
-  produce a signed live chain — Debian's shim-signed (Microsoft-signed)
-  -> grub-efi-*-signed -> Debian's signed kernel, no key enrollment —
+  image). **UEFI Secure Boot is supported in 0.1.2** through Debian's
+  signed live chain — shim-signed (Microsoft-signed) ->
+  grub-efi-*-signed -> Debian's signed kernel, no key enrollment —
   proven with Secure Boot on in QEMU for both amd64 and arm64
-  (docs/TESTING.md, 0.1.2-dev section); it ships with the next release,
-  not 0.1.1. The installed system already gets Debian's signed shim
-  and GRUB.
+  (docs/AUDIT-0.1.2.md). The older published 0.1.1 ISOs still need
+  Secure Boot off (their live GRUB is unsigned). Secure Boot on real
+  firmware is unproven: no Markhor OS image has run on real hardware
+  yet (see Known limits).
 - Markhor as the only desktop: window manager with compositor, menu bar,
   Dock, launcher, Mission Deck, Notice Center, Control Hub, Settings,
   file manager, terminal, store, notes, calendar, clock, photos, music,
@@ -116,12 +116,11 @@ firmware/drivers are in the image so a real machine has the best chance
 in the live session, not a tested-support claim. The same text ships in
 the OS at `/usr/share/markhor-os/drivers-and-firmware.md`, and
 [`docs/HARDWARE-TESTING.md`](docs/HARDWARE-TESTING.md) is how a real
-machine gets reported. This coverage landed in the unreleased 0.1.2-dev
-builders (2026-12-26, stage 4 in `docs/TESTING.md`); the published
-0.1.1 ISOs have the smaller original firmware set and none of
+machine gets reported. This coverage is in 0.1.2 (stage 4 in `docs/TESTING.md`); the older
+0.1.1 ISOs have the smaller original firmware set and none of the
 fwupd/isenkram/printer-driver additions.
 
-| Area | In the image (0.1.2-dev builders) | Notes |
+| Area | In the image (0.1.2) | Notes |
 | --- | --- | --- |
 | Wi-Fi | Intel iwlwifi, Qualcomm Atheros (ath9k/10k/11k/12k), Broadcom/Cypress brcm80211, MediaTek/Ralink mt76 (incl. MT7921/MT7922), Realtek rtlwifi/rtw88/rtw89, Marvell Libertas, TI Connectivity, Zydas zd1211, Atmel, `firmware-misc-nonfree` | Chip families covered by Debian firmware packages; none tested on real hardware |
 | Bluetooth | Intel (in misc-nonfree), Realtek, Atheros, MediaTek, Broadcom (`bluez-firmware`), TI | BlueZ + Blueman already shipped |
@@ -161,9 +160,8 @@ in-tree driver where one exists.
 
 ## Networking, VPN and firewall
 
-This stack landed in the unreleased 0.1.2-dev builders (2026-12-26,
-stage 5 in `docs/TESTING.md`); the published 0.1.1 ISOs have the
-static nftables ruleset and no VPN plugins. The same text ships in
+This stack is in 0.1.2 (stage 5 in `docs/TESTING.md`); the older
+0.1.1 ISOs have the static nftables ruleset and no VPN plugins. The same text ships in
 the OS at `/usr/share/markhor-os/networking-vpn-firewall.md`.
 
 - **Firewall: firewalld (nftables backend) + the Firewall GUI**
@@ -213,8 +211,8 @@ the OS at `/usr/share/markhor-os/networking-vpn-firewall.md`.
 ## Security defaults — sane desktop defaults, not a hardened server
 
 - **Firewall on, default-deny incoming**: 0.1.1 shipped a static
-  `nftables` ruleset (`/etc/nftables.conf`, no GUI); the 0.1.2-dev
-  builders ship firewalld with the same posture plus a GUI (see
+  `nftables` ruleset (`/etc/nftables.conf`, no GUI); 0.1.2 ships
+  firewalld with the same posture plus a GUI (see
   above). Outgoing is unrestricted and replies are accepted; the
   only incoming exceptions are loopback, ICMP/ICMPv6, mDNS
   (UDP 5353, link-local, Avahi driverless-printer discovery) and
@@ -229,9 +227,9 @@ the OS at `/usr/share/markhor-os/networking-vpn-firewall.md`.
   the image phones home; the only network defaults are Debian's signed
   repositories, NetworkManager, time sync and Avahi discovery.
 - Debian packages are verified against Debian's archive keyring, exactly
-  like Debian. **Secure Boot:** the published 0.1.1 ISO needs it off
-  (unsigned live GRUB); the current builders sign the live chain with
-  Debian's shim/GRUB/kernel (QEMU-proven, next release). The installed
+  like Debian. **Secure Boot:** 0.1.2 boots with it on through Debian's
+  signed shim/GRUB/kernel chain (QEMU-proven both architectures, real
+  firmware unproven); the older 0.1.1 ISO needs it off. The installed
   system gets Debian's signed shim and GRUB either way.
 - The live session's `markhor` / `markhor` login and passwordless sudo are
   live-only and documented on the ISO; an installed system has only the
@@ -248,19 +246,19 @@ the OS at `/usr/share/markhor-os/networking-vpn-firewall.md`.
   runs it on a real machine. If that someone is you,
   [`docs/HARDWARE-TESTING.md`](docs/HARDWARE-TESTING.md) is the test kit:
   USB writing per operating system, a pass/fail checklist, an anonymised
-  log collector (`tools/collect-hw-logs.sh`) and where to send the report.
-- Secure Boot must be off to boot the published 0.1.1 ISO. The signed
-  live chain in the current builders is QEMU-proven on both
-  architectures but unproven on real firmware, and the UEFI GRUB menu
-  renders black in our QEMU tests (timeout boots the default entry;
-  Plymouth and the desktop render normally).
+  log collector (in the 0.1.2 image at
+  `/usr/share/markhor-os/collect-hw-logs.sh`, and in this repo at
+  `tools/collect-hw-logs.sh`) and where to send the report.
+- Secure Boot in 0.1.2 is QEMU-proven on both architectures but
+  unproven on real firmware, and the UEFI GRUB menu renders black in
+  our QEMU tests (timeout boots the default entry; Plymouth and the
+  desktop render normally). The older 0.1.1 ISO needs Secure Boot off.
 - **Back up before installing; erase-disk deletes everything on the
   chosen disk.** Encrypted (LUKS2, unencrypted ESP + /boot, like
   Debian's guided encrypted layout) and manual dual-boot installs
-  are QEMU-proven on amd64 in the unreleased 0.1.2-dev builders only
-  (see `docs/TESTING.md`) — **not** in the published 0.1.1 ISOs, not
-  on real hardware, and **Windows dual-boot is not proven** (no
-  NTFS/BitLocker test). If you lose an encryption passphrase, the
+  are QEMU-proven on amd64 in 0.1.2 (see `docs/AUDIT-0.1.2.md`) —
+  not on real hardware, and **Windows dual-boot is not proven** (no
+  NTFS/BitLocker test). The older 0.1.1 ISOs do not have this layout. If you lose an encryption passphrase, the
   data is unrecoverable; there is no reset.
 - amd64 and arm64 (UEFI) ISOs; no Raspberry Pi image yet, and armhf/i386
   are desktop-.deb only. X11 only — Markhor is an X11 desktop; there is no Wayland

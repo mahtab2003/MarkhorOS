@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Markhor OS default firewall zone (stage 5, 0.1.2-dev).
+<!-- Markhor OS default firewall zone (stage 5, 0.1.2).
      Replaces the static 0.1.1 /etc/nftables.conf with the same
      posture, managed by firewalld (nftables backend) so the
      firewall-config GUI and firewall-cmd can open ports/services

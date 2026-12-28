@@ -30,7 +30,7 @@ WORK="$REPO/work"
 CHROOT="$WORK/chroot"
 ISOTREE="$WORK/iso"
 OUT="$REPO/out"
-OS_VERSION="${OS_VERSION:-0.1.1}"
+OS_VERSION="${OS_VERSION:-0.1.2}"
 ARCH=amd64
 MIRROR="${MIRROR:-https://deb.debian.org/debian}"
 SECURITY_MIRROR="${SECURITY_MIRROR:-https://deb.debian.org/debian-security}"
@@ -297,6 +297,10 @@ cp "$CHROOT/usr/share/markhor/wallpapers/markhor-highlands.png" \
    "$CHROOT/usr/share/markhor-os/grub-background.png"
 cp "$REPO/assets/markhor-circle-white-256.png" \
    "$CHROOT/usr/share/plymouth/themes/markhor/logo.png"
+# Hardware-test log collector ships in the image (0.1.2; repo-only in
+# 0.1.1): anonymised, see docs/HARDWARE-TESTING.md.
+cp "$REPO/tools/collect-hw-logs.sh" "$CHROOT/usr/share/markhor-os/collect-hw-logs.sh"
+chmod 755 "$CHROOT/usr/share/markhor-os/collect-hw-logs.sh"
 # Calamares: Debian settings, rebranded and pointed at our live image
 python3 "$REPO/config/calamares/apply.py" "$CHROOT" "$OS_VERSION" "$MARKHOR_VERSION"
 
