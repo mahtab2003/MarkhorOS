@@ -904,3 +904,32 @@ real-laptop suspend/resume remains UNTESTABLE/hardware gate.
 - Markhor's own apps: no Urdu/Arabic translation, no RTL mirroring
   (desktop-side gap, stated in the in-image doc).
 - The published 0.1.2 ISOs have none of this; unreleased dev only.
+
+## P0 stage 9 — audio/camera/codecs (2026-12-28, dev only)
+
+Dev ISO amd64 1,866,799,104 B (squashfs level 3 test build),
+SHA-256 `b32b6b18c5af9dc7d956bbf20c1c30a9b38ca91eed0307bc4e7e9ea152f8c760`,
+1537 packages. Arm64 parity only. Added: guvcview (Markhor Settings
+launches it for camera; it was missing = dead control), v4l-utils,
+GStreamer good/bad/ugly/libav/pipewire sets, libavcodec-extra,
+gstreamer1.0-tools (added after `gst-inspect-1.0` was found missing
+in the first stage-9 VM; re-verify queued stage-10 VM). All codec
+packages are Debian main; libdvdcss deliberately not bundled
+(encrypted DVDs do not play; stated in-image).
+
+QEMU with ich9-intel-hda + hda-duplex (screenshots inspected):
+PipeWire sink and source both present
+(`alsa_output...analog-stereo`, `alsa_input...analog-stereo`,
+s16le 2ch 48000Hz), guvcview present at /usr/bin/guvcview,
+ffmpeg 7.1.6. `v4l2-ctl --list-devices` listed nothing: this QEMU
+build has no usb-video device, so no camera could be exercised --
+camera capture is UNTESTABLE here, not proven. Stage-8 ur_PK fix
+verified in the build rootfs that went into this ISO:
+`locale -a` now shows ur_PK.utf8 and ar_EG.utf8 (the reused-rootfs
+repair pattern was needed; fresh rootfs takes the first pattern).
+
+### Not proven -- plainly
+
+- Real speakers/headphones/HDMI audio, Bluetooth headset, webcam
+  capture, hardware decode: UNTESTABLE in this sandbox.
+- The published 0.1.2 ISOs have none of this; unreleased dev only.

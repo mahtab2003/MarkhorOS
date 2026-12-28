@@ -262,6 +262,19 @@ on-screen keyboard, HighContrast theme. Detail ships in the image at
 `/usr/share/markhor-os/display-language-accessibility.md`. Real
 panels/monitors remain untested on real hardware.
 
+## Audio, camera and codecs (development tree, after 0.1.2)
+
+Not in the published 0.1.2 ISOs. PipeWire/WirePlumber/pavucontrol
+were already shipped; this stage adds the pieces an audit found
+missing — guvcview (Markhor Settings launches it for the camera
+page; it was not installed, so that control was dead), v4l-utils,
+and the GStreamer good/bad/ugly/libav/pipewire codec sets plus
+libavcodec-extra, all from Debian main. libdvdcss is deliberately
+not bundled (not in Debian; encrypted commercial DVDs will not play
+out of the box). Detail in the image at
+`/usr/share/markhor-os/audio-camera-codecs.md`. Real audio/camera
+hardware remains untested.
+
 ## Security defaults — sane desktop defaults, not a hardened server
 
 - **Firewall on, default-deny incoming**: 0.1.1 shipped a static

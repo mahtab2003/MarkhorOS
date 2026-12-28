@@ -283,6 +283,30 @@ libatk-adaptor
 magnus
 onboard
 
+# --- audio / camera / codecs (stage 9, dev after 0.1.2) ---
+# PipeWire + WirePlumber + pavucontrol were already shipped (Markhor
+# probes pactl/amixer). Missing pieces found by auditing what the
+# desktop calls: Markhor Settings launches guvcview for the camera
+# page and it was NOT installed (dead control) -- now shipped, with
+# v4l-utils (v4l2-ctl) for camera diagnostics. Codecs: GStreamer
+# good/bad/ugly/libav/pipewire plugin sets + libavcodec-extra, all
+# from Debian main (the ugly set is in main in trixie; patent-
+# encumbered-but-redistributable codecs Debian ships legally).
+# Deliberately NOT shipped: libdvdcss (not in Debian; CSS decryption
+# is a legal grey area we do not bundle -- encrypted DVDs will not
+# play out of the box, stated in the in-image doc), and no
+# non-free codec packs beyond Debian's own components. ffmpeg was
+# already present for Markhor Player.
+guvcview
+v4l-utils
+gstreamer1.0-plugins-good
+gstreamer1.0-plugins-bad
+gstreamer1.0-plugins-ugly
+gstreamer1.0-libav
+gstreamer1.0-pipewire
+libavcodec-extra
+gstreamer1.0-tools
+
 # --- daily-driver apps not already in the Markhor .deb ---
 # Duplicates removed in 0.1.1 (Markhor 0.1.4.1 covers them; associations
 # in overlay etc/xdg/mimeapps.list): Evince and Ristretto -> Markhor
