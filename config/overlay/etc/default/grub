@@ -2,9 +2,15 @@
 GRUB_DEFAULT=0
 GRUB_TIMEOUT=5
 GRUB_DISTRIBUTOR="Markhor OS"
-GRUB_CMDLINE_LINUX_DEFAULT="quiet splash"
+GRUB_CMDLINE_LINUX_DEFAULT="quiet splash fsck.repair=yes"
 GRUB_CMDLINE_LINUX=""
 GRUB_BACKGROUND="/usr/share/markhor-os/grub-background.png"
 GRUB_GFXMODE=1024x768,auto
 GRUB_GFXPAYLOAD_LINUX=keep
 GRUB_DISABLE_OS_PROBER=false
+# Stage 13: keep the Advanced options -> recovery mode entry
+# (single-user rescue shell). It asks for the root password; root
+# is locked by default, so set one (sudo passwd root) if you want
+# that path, or recover from the live USB. See
+# /usr/share/markhor-os/recovery.md.
+GRUB_DISABLE_RECOVERY=false

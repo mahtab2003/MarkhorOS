@@ -297,6 +297,16 @@ mode; btrfs snapshot tools cannot work on a default install and
 switching the installer to btrfs is its own decision/proof round.
 Detail in the image at `/usr/share/markhor-os/backup-and-snapshots.md`.
 
+## Reliability and recovery (development tree, after 0.1.2)
+
+Not in the published 0.1.2 ISOs. The live boot menu gains a recovery
+entry (rescue shell, no desktop); installed GRUB keeps its recovery
+mode (root password required — set one, or recover from the live
+USB, which is the supported route). Persistent journal capped at
+500 MB, `fsck.repair=yes`, hardware watchdog petted where present,
+and local-only crash dumps via systemd-coredump (nothing uploaded).
+Detail in the image at `/usr/share/markhor-os/recovery.md`.
+
 ## Security defaults — sane desktop defaults, not a hardened server
 
 - **Firewall on, default-deny incoming**: 0.1.1 shipped a static

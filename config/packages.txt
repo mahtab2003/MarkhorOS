@@ -347,6 +347,16 @@ simple-scan
 deja-dup
 timeshift
 
+# --- reliability / recovery (stage 13, dev after 0.1.2) ---
+# systemd-coredump: crash dumps stored locally only (overlay
+# coredump.conf.d caps size; nothing is uploaded anywhere -- there
+# is no crash-reporting service in this image, by design).
+# Journal persistence, watchdog and fsck defaults are overlay
+# config; recovery entries are in config/grub.cfg (live rescue
+# shell) and etc/default/grub (installed recovery mode). Detail in
+# /usr/share/markhor-os/recovery.md.
+systemd-coredump
+
 # --- daily-driver apps not already in the Markhor .deb ---
 # Duplicates removed in 0.1.1 (Markhor 0.1.4.1 covers them; associations
 # in overlay etc/xdg/mimeapps.list): Evince and Ristretto -> Markhor

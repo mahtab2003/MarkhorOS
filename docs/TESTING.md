@@ -1017,3 +1017,44 @@ URLs, qa/check.py clean, desktop+mobile screenshots inspected.
 The website page states stages 7-11 are development-tree work not
 in the published 0.1.2 ISOs. No ISO rebuild for this stage (the
 in-image doc rides the next dev build).
+
+## P0 stage 13 — reliability/recovery (2026-12-28, dev only)
+
+Dev ISO amd64 1,912,692,736 B (squashfs level 3 test build),
+SHA-256 `dc27ab100a14678f663e731954c2617c4af2eb9311f7fb4de585202dceda15a3`,
+1597 packages. Arm64 parity only (live GRUB recovery entry is in
+shared config/grub.cfg; arm64 ISO not rebuilt). Added
+systemd-coredump (local-only, capped, no upload service), journald
+persistent storage capped 500M, RuntimeWatchdogSec=2min, installed
+GRUB fsck.repair=yes + recovery mode explicitly kept.
+
+Recovery entry test in QEMU (screenshots inspected): GRUB menu
+shows "recovery - rescue shell, no desktop". First attempt FAILed:
+rescue.target reached but sulogin refused -- "Cannot open access
+to console, the root account is locked". Fix: live entry only
+carries systemd.setenv=SYSTEMD_SULOGIN_FORCE=1 (installed recovery
+mode does not; it needs a root password, documented). Retest:
+"Press Enter for system maintenance", root shell reached
+(uid=0), in-image stage docs listed. That is the supported
+recovery route: live USB rescue shell, mount/unlock installed
+disk, repair/copy off.
+
+### Not proven -- plainly
+
+- Installed-system recovery mode login, watchdog on real hardware,
+  fsck repair on a real damaged disk, journal persistence across
+  an installed reboot (config shipped, live session logs to RAM).
+- No A/B rollback; recovery is manual.
+- The published 0.1.2 ISOs have none of this; unreleased dev only.
+
+## P0 stages 7-13 dev batch complete (2026-12-28)
+
+All seven stages implemented in dev in order, each committed and
+pushed, no version bump and no release published. Amd64 dev ISO
+built and QEMU-tested per stage (squashfs level 3 test builds);
+arm64 is config/package parity only this batch -- its clean
+emulated rebuild + audit is owed before any release containing
+these stages, as is the one-by-one release audit gate and the
+real-hardware test (still UNTESTED, owner override was for 0.1.2
+only). Signed Markhor repo remains not live; keyring/pinning in
+dev overlay untouched by this batch.
