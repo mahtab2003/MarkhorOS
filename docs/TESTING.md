@@ -826,3 +826,42 @@ Real hardware remains untested by owner override. Arm64 LUKS
 graphical unlock is unproven in QEMU (serial-console unlock
 proven); amd64 LUKS is fully proven. Signed Markhor repo not
 enabled; Debian repos default.
+
+## P0 stage 7 — power/suspend/battery (2026-12-28, dev only, NOT a release)
+
+After 0.1.2 published; no version bump. Dev ISO
+`markhor-os-0.1.2-dev-amd64.iso` 1,694,095,360 B, SHA-256
+`eca5e5d548548dde0b6576f6c4fbf5be86b25e5795e057833dd8f59384d9d436`,
+1409 packages (+1: powertop; brightness-udev was already pulled in as
+a recommend and is now explicit). Arm64 package list changed in
+parity; arm64 ISO not rebuilt this stage (config parity only).
+
+Stack: power-profiles-daemon (Settings' `powerprofilesctl` engine) +
+UPower + brightnessctl; **TLP deliberately not shipped** (it and
+power-profiles-daemon drive the same kernel knobs and must not run
+together; reasoning in `config/packages.txt` and in-image
+`/usr/share/markhor-os/power-and-battery.md`). Overlay defaults:
+logind lid-close suspend (battery and AC, docked ignored), short
+power-key suspend, logind idle action off (session owns idle);
+sleep.conf.d allows suspend/hibernate/suspend-then-hibernate (2h
+delay); UPower low warning 15%, critical action PowerOff (hibernate
+needs swap >= RAM, which the default small swap + zram cannot hold).
+
+QEMU (OVMF Secure Boot on, live session, screenshots inspected):
+desktop reached, `powerprofilesctl get` = balanced,
+power-profiles-daemon and upower both active, logind/UPower overlay
+values present in the running system, `systemctl --failed` empty.
+`powertop` is `/usr/sbin/powertop` (sudo; not on the user PATH).
+
+### Not proven -- plainly
+
+- **Suspend attempt in QEMU did not suspend**: `systemctl suspend`
+  in the live session returned immediately with the desktop
+  unchanged (no error shown in the terminal). Cause not yet isolated
+  (polkit/live-session permission vs QEMU ACPI S3); retry with sudo
+  and journal capture is queued with the stage 8/9 VM batch. This is
+  recorded as a failed attempt, not a pass.
+- Lid switch, battery thresholds, charge limits, backlight keys and
+  suspend/resume on a real laptop: UNTESTABLE here, hardware gate.
+- Hibernate: allowed by config, unproven (needs large swap install).
+- The published 0.1.2 ISOs have none of this; unreleased dev only.

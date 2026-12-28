@@ -238,6 +238,22 @@ vulkan-tools
 intel-media-va-driver
 thermald
 
+# --- power / suspend / battery (stage 7, dev after 0.1.2) ---
+# power-profiles-daemon (above, stage 4) is the profile engine Markhor
+# Settings calls via powerprofilesctl; upower + brightnessctl (above)
+# are the battery/backlight plumbing. TLP is deliberately NOT shipped:
+# TLP and power-profiles-daemon both drive the same kernel knobs
+# (governor/EPP, runtime PM) and TLP's own docs say not to run them
+# together -- shipping both would make the Settings profile control
+# lie. Kernel autosuspend/runtime-PM defaults plus ppd are the stack;
+# powertop is the diagnostic (its --auto-tune is NOT run as a service:
+# blanket USB autosuspend breaks keyboards/dongles). Lid/power-key/
+# critical-battery defaults are overlay config, documented in
+# /usr/share/markhor-os/power-and-battery.md. linux-cpupower is not
+# shipped either: it lags the kernel version and duplicates ppd.
+powertop
+brightness-udev
+
 # --- daily-driver apps not already in the Markhor .deb ---
 # Duplicates removed in 0.1.1 (Markhor 0.1.4.1 covers them; associations
 # in overlay etc/xdg/mimeapps.list): Evince and Ristretto -> Markhor

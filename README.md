@@ -225,6 +225,26 @@ the OS at `/usr/share/markhor-os/networking-vpn-firewall.md`.
   forwarding+masquerade enabled in the Firewall app (no forwarding
   by default) and is untested on hardware.
 
+## Power, suspend and battery (development tree, after 0.1.2)
+
+Not in the published 0.1.2 ISOs; this is the next-release batch.
+power-profiles-daemon is the profile engine Markhor Settings drives
+(`powerprofilesctl`, balanced by default), UPower reports battery and
+acts at critical charge, brightnessctl/brightness-udev handle the
+backlight, thermald (amd64) Intel thermals, and powertop is included
+as a diagnostic. **TLP is deliberately not shipped**: it and
+power-profiles-daemon drive the same kernel knobs and must not run
+together, so shipping both would make the Settings profile control
+unreliable. Defaults: lid close suspends (battery and AC; docked is
+ignored), short power-key press suspends (long press still forces
+off), idle blank/lock belongs to the Markhor session, low-battery
+warning at 15%, and at 2% a clean power-off — hibernate needs swap
+at least as large as RAM, which the installer's default small swap
+plus zram cannot provide, so it is allowed but never the default
+action. Full detail ships in the image at
+`/usr/share/markhor-os/power-and-battery.md`. Suspend/resume on real
+laptops remains untested on real hardware.
+
 ## Security defaults — sane desktop defaults, not a hardened server
 
 - **Firewall on, default-deny incoming**: 0.1.1 shipped a static

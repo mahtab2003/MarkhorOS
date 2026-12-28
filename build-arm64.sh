@@ -261,6 +261,7 @@ in_chroot '
     # its flush-ruleset unit can never wipe the firewalld table.
     systemctl enable lightdm NetworkManager bluetooth systemd-timesyncd \
         firewalld systemd-resolved apparmor \
+        power-profiles-daemon upower \
         markhor-live-setup.service >/dev/null 2>&1 || true
     systemctl mask nftables.service >/dev/null 2>&1 || true
     rm -f /etc/nftables.conf
