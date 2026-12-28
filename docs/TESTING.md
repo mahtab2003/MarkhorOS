@@ -1001,3 +1001,19 @@ end to end in the image; the Déjà Dup GUI itself was not driven.
   session cannot meaningfully snapshot itself); needs an installed
   VM round. Déjà Dup GUI click-path, encrypted/cloud targets.
 - The published 0.1.2 ISOs have none of this; unreleased dev only.
+
+## P0 stage 12 — security page (2026-12-28, dev only)
+
+Documentation stage, no package/config change. In-image
+`/usr/share/markhor-os/security.md` (defaults: firewalld DROP,
+security-only unattended-upgrades, AppArmor, no SSH/telemetry,
+Secure Boot signed chain, LUKS2, opportunistic DoT/DNSSEC, VPN
+choices, Debian-only packages, signing keyring in dev overlay with
+repo NOT live, live-session credentials; known limits: HW untested
+override, no audit, X11 session trade-off, unsandboxed camera/mic).
+Website: new Security guide (guide-security.html) generated from
+build.py, linked from Guides cards and footer Help, sitemap 23
+URLs, qa/check.py clean, desktop+mobile screenshots inspected.
+The website page states stages 7-11 are development-tree work not
+in the published 0.1.2 ISOs. No ISO rebuild for this stage (the
+in-image doc rides the next dev build).

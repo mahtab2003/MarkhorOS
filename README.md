@@ -325,6 +325,9 @@ Detail in the image at `/usr/share/markhor-os/backup-and-snapshots.md`.
   user you create, with a password and normal sudo.
 - That is the whole claim. This is a young hobby desktop with sensible
   defaults, not an audited or hardened system — see the no-warranty box.
+- Full defaults + known-limits page: in the development image at
+  `/usr/share/markhor-os/security.md`, and on the website as the
+  Security guide (markhor-os.nxtsdev.com/guide-security.html).
 
 ## Known limits, honestly
 
