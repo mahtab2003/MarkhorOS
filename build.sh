@@ -389,7 +389,22 @@ in_chroot '
     # initramfs must contain live-boot + plymouth + firmware
     update-initramfs -u -k all
     apt-get clean
-    rm -rf /var/lib/apt/lists/* /tmp/packages.txt
+    # Stage 10: ship the apt package lists in the image so the Store
+    # Browse catalogue works on first run, before any network fetch
+    # (0.1.2 PARTIAL: Browse empty until lists were fetched). Lists
+    # go stale gracefully: apt/Store refresh them when online and
+    # unattended-upgrades refreshes daily. If the build used the
+    # sandbox apt relay, list filenames carry the relay address;
+    # rename them to the shipped mirror names or apt would ignore
+    # them as belonging to a different source.
+    rm -rf /var/lib/apt/lists/partial /var/lib/apt/lists/lock
+    for f in /var/lib/apt/lists/127.0.0.1:3142_debian-security_*; do
+        [ -e "$f" ] && mv "$f" "/var/lib/apt/lists/deb.debian.org_debian-security_${f##*127.0.0.1:3142_debian-security_}"
+    done
+    for f in /var/lib/apt/lists/127.0.0.1:3142_debian_*; do
+        [ -e "$f" ] && mv "$f" "/var/lib/apt/lists/deb.debian.org_debian_${f##*127.0.0.1:3142_debian_}"
+    done
+    rm -f /tmp/packages.txt
     rm -f /usr/sbin/policy-rc.d /etc/resolv.conf
     ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf 2>/dev/null || true
 '

@@ -275,6 +275,18 @@ out of the box). Detail in the image at
 `/usr/share/markhor-os/audio-camera-codecs.md`. Real audio/camera
 hardware remains untested.
 
+## Everyday apps and the Store (development tree, after 0.1.2)
+
+Not in the published 0.1.2 ISOs. The Store Browse catalogue now
+works on first run: the apt package lists ship inside the image
+(0.1.2's Browse was empty until a network fetch; refresh online for
+current versions). An everyday-apps audit added the missing small
+tools — GNOME Disks, Baobab disk-usage, Simple Scan — and
+deliberately left LibreOffice, Thunderbird (274 MB installed) and
+GIMP as one Store install away rather than taxing every ISO
+download. Full audit table in the image at
+`/usr/share/markhor-os/everyday-apps.md`.
+
 ## Security defaults — sane desktop defaults, not a hardened server
 
 - **Firewall on, default-deny incoming**: 0.1.1 shipped a static

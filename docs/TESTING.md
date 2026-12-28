@@ -933,3 +933,38 @@ repair pattern was needed; fresh rootfs takes the first pattern).
 - Real speakers/headphones/HDMI audio, Bluetooth headset, webcam
   capture, hardware decode: UNTESTABLE in this sandbox.
 - The published 0.1.2 ISOs have none of this; unreleased dev only.
+
+## P0 stage 10 — everyday apps + Store catalogue (2026-12-28, dev only)
+
+Dev ISO amd64 1,898,899,456 B (squashfs level 3 test build),
+SHA-256 `e076af5005ba1499e25b5865d19fa59bc059bdccbb87dffa6a8c239ab2606e65`,
+1542 packages. Arm64 parity only. Added gnome-disk-utility, baobab,
+simple-scan (audit gaps; table in in-image everyday-apps.md).
+LibreOffice/Thunderbird/GIMP deliberately not preinstalled
+(measured; one Store install away).
+
+Store first-run fix: apt package lists (24 files, 101 MB
+uncompressed) now ship in the image instead of being deleted at
+build time. First attempt renamed relay list files with the wrong
+separator (`127.0.0.1_3142_` vs apt's actual `127.0.0.1:3142_`);
+fixed in both builders and rebuilt. QEMU live (screenshots
+inspected): 24 list files present in the running system,
+`apt-cache policy libreoffice` shows a candidate
+(4:26.8.3.1-0+deb13u1) with no network fetch -- apt recognises the
+renamed lists as belonging to the shipped Debian sources. Markhor
+Store opened on Browse showing "Loading catalogue... Reading the
+system package lists" -- catalogue load from shipped lists started;
+it had not finished rendering results within the TCG screenshot
+window (0 results at capture), so Browse completion is PARTIAL
+evidence, not a full pass. That closes the mechanism behind the
+0.1.2 PARTIAL (empty until fetch); a longer Store soak is queued
+with the next VM batch.
+
+### Not proven -- plainly
+
+- Store Browse fully rendered + an actual install from the shipped
+  lists (needs network + longer soak), scanner/disks GUI against
+  real hardware.
+- Lists are a build-day snapshot; stale-list behaviour beyond
+  "refresh online" messaging is untested.
+- The published 0.1.2 ISOs have none of this; unreleased dev only.

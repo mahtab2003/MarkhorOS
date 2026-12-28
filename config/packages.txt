@@ -312,6 +312,25 @@ gstreamer1.0-pipewire
 libavcodec-extra
 gstreamer1.0-tools
 
+# --- everyday apps (stage 10, dev after 0.1.2) ---
+# Audit vs a daily-driver checklist (full table in the in-image
+# /usr/share/markhor-os/everyday-apps.md): browser/files/terminal/
+# settings/store/media/photos/notes/calendar/contacts/calculator/
+# clock/weather/maps/podcasts/voice-memos/screenshot are Markhor's
+# own; Firefox, Mousepad, Xarchiver, GParted, CUPS+printer drivers,
+# sane-airscan/ipp-usb scanning backend, firewall/firmware GUIs were
+# already shipped. Gaps this stage closes: a disks GUI
+# (gnome-disk-utility: SMART, format, disk image writer), disk-usage
+# analyser (baobab), and a scanner GUI (simple-scan; the sane
+# backend shipped with no frontend). Deliberately NOT preinstalled,
+# measured from the trixie index: LibreOffice suite and Thunderbird
+# (274 MB installed) and GIMP -- the Store catalogue now works on
+# first run (apt lists ship in the image, see builders), so these
+# are one install away without taxing every ISO download.
+gnome-disk-utility
+baobab
+simple-scan
+
 # --- daily-driver apps not already in the Markhor .deb ---
 # Duplicates removed in 0.1.1 (Markhor 0.1.4.1 covers them; associations
 # in overlay etc/xdg/mimeapps.list): Evince and Ristretto -> Markhor
