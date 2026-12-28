@@ -968,3 +968,36 @@ with the next VM batch.
 - Lists are a build-day snapshot; stale-list behaviour beyond
   "refresh online" messaging is untested.
 - The published 0.1.2 ISOs have none of this; unreleased dev only.
+
+## P0 stage 11 — files/backup/snapshots (2026-12-28, dev only)
+
+Dev ISO amd64 1,912,281,088 B (squashfs level 3 test build),
+SHA-256 `48a1eece8af03d4ff95842646d618c0ae65aaab30d1c90060a3da938593aa1dc`,
+1596 packages. Arm64 parity only. Added deja-dup (Settings backup
+control was dead without it) + timeshift. Strategy: installer
+creates ext4 root, so Timeshift rsync mode is the snapshot tool;
+btrfs tools (snapper/timeshift-btrfs) cannot work on a default
+install and btrfs-by-default is a separate installer decision.
+
+Defects found en route: (1) a sandbox service restart killed the
+first build mid-dpkg and wiped host tools; host tools restored,
+chroot dpkg --configure -a recovered. (2) timeshift -> cron
+recommends a mail transport agent and apt installed exim4 with its
+service enabled; pkg- exclusions alone did not stop it, builders
+now purge exim/bsd-mailx explicitly in configure. (3) The package
+manifest counted rc-state (removed, config-left) packages;
+builders now list installed-status packages only.
+
+QEMU live (screenshots inspected): deja-dup/timeshift/duplicity
+present, exim4 inactive. Restore test in the VM: created
+~/bk-src/file.txt, duplicity backup to a local file:// target
+(Errors 0), restored to ~/bk-out, contents read back exactly
+("hello-markhor-backup"). That proves Déjà Dup's duplicity backend
+end to end in the image; the Déjà Dup GUI itself was not driven.
+
+### Not proven -- plainly
+
+- Timeshift snapshot + restore on an installed system (live
+  session cannot meaningfully snapshot itself); needs an installed
+  VM round. Déjà Dup GUI click-path, encrypted/cloud targets.
+- The published 0.1.2 ISOs have none of this; unreleased dev only.

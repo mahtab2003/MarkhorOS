@@ -252,6 +252,11 @@ chmod 755 "$CHROOT/usr/share/markhor-os/collect-hw-logs.sh"
 python3 "$REPO/config/calamares/apply.py" "$CHROOT" "$OS_VERSION" "$MARKHOR_VERSION"
 in_chroot '
     apt-get purge -y lxpolkit lxsession-data systemsettings evince mpv ristretto eatmydata >/dev/null 2>&1 || true
+    # Stage 11: timeshift -> cron recommends a mail transport agent;
+    # the pkg- exclusions alone did not stop apt reinstalling exim
+    # (proven in the stage-11 build), so purge the MTA explicitly.
+    # A desktop image does not run a mail daemon.
+    apt-get purge -y exim4-daemon-light exim4-base exim4-config bsd-mailx >/dev/null 2>&1 || true
     apt-get autoremove --purge -y >/dev/null 2>&1 || true
     sed -i "s/^# *en_US.UTF-8/en_US.UTF-8/; s/^# *en_GB.UTF-8/en_GB.UTF-8/; s/^# *ur_PK UTF-8/ur_PK.UTF-8 UTF-8/; s/^ur_PK.UTF-8$/ur_PK.UTF-8 UTF-8/; s/^# *ar_EG.UTF-8/ar_EG.UTF-8/" /etc/locale.gen
     locale-gen
@@ -311,7 +316,7 @@ rm -f "$CHROOT/etc/resolv.conf"
 ln -sf /run/systemd/resolve/stub-resolv.conf "$CHROOT/etc/resolv.conf"
 rm -f "$CHROOT/etc/dpkg/dpkg.cfg.d/markhor-build-speed"
 write_sources "$MIRROR" "$SECURITY_MIRROR"
-in_chroot 'dpkg-query -W -f="\${Package}\t\${Version}\n"' | sort > "$WORK/filesystem.packages"
+in_chroot 'dpkg-query -W -f="\${db:Status-Status}\t\${Package}\t\${Version}\n"' | grep '^installed' | cut -f2- | sort > "$WORK/filesystem.packages"
 log "packages installed: $(wc -l < "$WORK/filesystem.packages")"
 # ================= stage 5: squashfs ==================================
 log "squashfs"

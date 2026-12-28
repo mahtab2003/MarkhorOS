@@ -315,6 +315,11 @@ in_chroot '
     # ffmpeg/ffplay backend). Mousepad stays: Markhor Notes declares
     # no text/plain MimeType and takes no file argument.
     apt-get purge -y systemsettings evince mpv ristretto >/dev/null 2>&1 || true
+    # Stage 11: timeshift -> cron recommends a mail transport agent;
+    # the pkg- exclusions alone did not stop apt reinstalling exim
+    # (proven in the stage-11 build), so purge the MTA explicitly.
+    # A desktop image does not run a mail daemon.
+    apt-get purge -y exim4-daemon-light exim4-base exim4-config bsd-mailx >/dev/null 2>&1 || true
     apt-get autoremove --purge -y >/dev/null 2>&1 || true
     # locale / timezone / keyboard defaults (installer can change all)
     sed -i "s/^# *en_US.UTF-8/en_US.UTF-8/; s/^# *en_GB.UTF-8/en_GB.UTF-8/; s/^# *ur_PK UTF-8/ur_PK.UTF-8 UTF-8/; s/^ur_PK.UTF-8$/ur_PK.UTF-8 UTF-8/; s/^# *ar_EG.UTF-8/ar_EG.UTF-8/" /etc/locale.gen
@@ -417,7 +422,7 @@ ln -sf /run/systemd/resolve/stub-resolv.conf "$CHROOT/etc/resolv.conf"
 # shipped system always talks to the real Debian mirrors
 write_sources "$MIRROR" "$SECURITY_MIRROR"
 # manifest (also shipped on the ISO)
-chroot "$CHROOT" dpkg-query -W -f='${Package}\t${Version}\n' | sort > "$WORK/filesystem.packages"
+chroot "$CHROOT" dpkg-query -W -f='${db:Status-Status}\t${Package}\t${Version}\n' | grep '^installed' | cut -f2- | sort > "$WORK/filesystem.packages"
 log "packages installed: $(wc -l < "$WORK/filesystem.packages")"
 
 # ================= stage 5: squashfs =================

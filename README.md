@@ -287,6 +287,16 @@ GIMP as one Store install away rather than taxing every ISO
 download. Full audit table in the image at
 `/usr/share/markhor-os/everyday-apps.md`.
 
+## Backup and snapshots (development tree, after 0.1.2)
+
+Not in the published 0.1.2 ISOs. Déjà Dup (user-files backup; Markhor
+Settings launches it and it was missing — dead control) and Timeshift
+(system snapshots) are now shipped. Snapshot strategy follows the
+installer's actual layout: ext4 root, so Timeshift runs in rsync
+mode; btrfs snapshot tools cannot work on a default install and
+switching the installer to btrfs is its own decision/proof round.
+Detail in the image at `/usr/share/markhor-os/backup-and-snapshots.md`.
+
 ## Security defaults — sane desktop defaults, not a hardened server
 
 - **Firewall on, default-deny incoming**: 0.1.1 shipped a static

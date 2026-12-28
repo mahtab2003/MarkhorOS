@@ -326,6 +326,22 @@ gnome-disk-utility
 baobab
 simple-scan
 
+# --- files / backup / snapshots (stage 11, dev after 0.1.2) ---
+# Markhor Settings launches deja-dup for backup and it was NOT
+# installed (dead control, same class as guvcview) -- now shipped.
+# Snapshot strategy, decided against the installer's actual layout:
+# Calamares creates ext4 root (plain and LUKS paths), so btrfs
+# snapshot tools (snapper, timeshift btrfs mode) cannot work on a
+# default install -- they need a btrfs @/@home subvolume layout the
+# installer does not create. Timeshift in rsync mode works on ext4
+# and is the system-snapshot tool; deja-dup (duplicity backend) is
+# the user-files backup with encryption and cloud/local targets.
+# Changing the installer to btrfs-by-default is a bigger decision
+# (LUKS+dual-boot paths re-proof) and is NOT smuggled in here.
+# borgbackup/restic remain Store installs for CLI users.
+deja-dup
+timeshift
+
 # --- daily-driver apps not already in the Markhor .deb ---
 # Duplicates removed in 0.1.1 (Markhor 0.1.4.1 covers them; associations
 # in overlay etc/xdg/mimeapps.list): Evince and Ristretto -> Markhor
@@ -409,3 +425,7 @@ evince-
 mpv-
 ristretto-
 firmware-marvell-prestera-
+# Stage 11: timeshift depends on cron, which recommends a mail
+# transport agent -- a desktop image does not run an MTA daemon.
+exim4-daemon-light-
+bsd-mailx-
