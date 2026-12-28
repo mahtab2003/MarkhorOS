@@ -1,11 +1,17 @@
 # Signed Markhor APT repository + rollback — design
 
-Status: **DESIGN + LOCAL PROOF ONLY (2026-12-26, P0 stage 6). Nothing here
-is live.** No production signing key exists, no repository is published, no
-ISO preconfigures a Markhor source, and no repository URL in this document
-resolves to a real repo. The signing-key custody decision is the maintainer's
-(section 9) and blocks everything else: until he decides where the private
-key lives, no key is generated and nothing is published.
+Status: **DESIGN + LOCAL PROOF (2026-12-26, P0 stage 6); production key
+generated 2026-12-28, repository still not live.** The maintainer decided
+custody (encrypted private key in his Drive + encrypted assistant backup,
+passphrase his alone) and generated the key on his laptop: ed25519,
+fingerprint `4147541AF76ECC5BB5BB821C810AB19B7FB68107`, expires
+2028-12-27. The ISO overlay now ships the public keyring
+(`/usr/share/keyrings/markhor-archive-keyring.gpg`) and pinning, both inert:
+no repository is published, no ISO preconfigures a Markhor source, and no
+repository URL in this document resolves to a real repo. Key record,
+renewal (month 21, 2028-09-27) and revocation: `docs/SIGNING-KEY.md` —
+including the stated deviation that the key is a single sign+certify
+primary with no subkey yet, against section 4's recommendation.
 
 Today (OS 0.1.1): Debian repositories only (`debian.sources`, trixie +
 updates + security). The Markhor desktop itself updates by manually

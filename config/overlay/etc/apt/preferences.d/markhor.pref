@@ -1,0 +1,12 @@
+# Markhor signed repository pinning (docs/SIGNED-REPO-DESIGN.md section 5).
+# No Markhor apt source is configured yet: the repository is not live, and
+# a source pointing at nothing would break apt update. This pin is inert
+# until that source exists; it then makes the Markhor repo authoritative
+# for markhor* only and incapable of shadowing any Debian package.
+Package: markhor*
+Pin: release o=Markhor
+Pin-Priority: 990
+
+Package: *
+Pin: release o=Markhor
+Pin-Priority: -1
