@@ -865,3 +865,42 @@ values present in the running system, `systemctl --failed` empty.
   suspend/resume on a real laptop: UNTESTABLE here, hardware gate.
 - Hibernate: allowed by config, unproven (needs large swap install).
 - The published 0.1.2 ISOs have none of this; unreleased dev only.
+
+## P0 stage 8 — HiDPI/multi-monitor/Urdu RTL/a11y (2026-12-28, dev only)
+
+Dev ISO amd64 1,828,020,224 B (squashfs level 3 test build, not a
+release artifact), SHA-256
+`6ebbee6d43eccc1c4cd85bc3443d0f78ee5fc433a868526aead75bebd567db0e`,
+1478 packages (+69 with recommends: orca/speech stack, ibus+m17n,
+arandr/autorandr, magnus, onboard, at-spi2). Arm64 parity only.
+
+QEMU SB-on live (screenshots inspected): desktop reached;
+`fc-match :lang=ur` = Noto Nastaliq Urdu, `:lang=ar` = Noto Naskh
+Arabic (fontconfig overlay works); orca/magnus/onboard/arandr/
+autorandr/ibus all present, autorandr service enabled, xrandr shows
+Virtual-1 1280x800 primary; Magnus magnifier window launched and
+rendered. ar_EG.utf8 locale generated.
+
+FAIL found and fixed: ur_PK locale was NOT generated -- the builder
+sed pattern `ur_PK.UTF-8` matched the space in locale.gen's
+`# ur_PK UTF-8` line and produced an invalid entry locale-gen
+silently ignored. Pattern fixed in both builders; ur_PK generation
+re-verification queued in the stage-9 VM (next dev build).
+
+Stage-7 suspend follow-up in this VM: `/sys/power/state` = freeze
+mem, mem_sleep s2idle [deep]. `sudo systemctl suspend` DID suspend
+(QEMU status paused/suspended -- so the stage-7 failure was the
+unprivileged live-session path, not ACPI), wake returned the VM to
+running, but the virtio-vga display stayed "Display output is not
+active" after resume (key presses and VT switch did not restore
+it). Suspend entry proven in QEMU; display resume in QEMU failed;
+real-laptop suspend/resume remains UNTESTABLE/hardware gate.
+
+### Not proven -- plainly
+
+- Real multi-monitor/HiDPI panels, autorandr hotplug re-apply,
+  Orca actually reading Markhor apps, IBus Urdu input in a session:
+  installed and launchable, not exercised end to end here.
+- Markhor's own apps: no Urdu/Arabic translation, no RTL mirroring
+  (desktop-side gap, stated in the in-image doc).
+- The published 0.1.2 ISOs have none of this; unreleased dev only.

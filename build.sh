@@ -195,12 +195,15 @@ chmod +x "$CHROOT/usr/sbin/policy-rc.d"
 # documentation/man pages are kept (daily driver), translations trimmed
 mkdir -p "$CHROOT/etc/dpkg/dpkg.cfg.d"
 cat > "$CHROOT/etc/dpkg/dpkg.cfg.d/markhor-os" <<'EOF'
-# Keep English only in the shipped image to save ~200 MB.
+# Keep English + Urdu + Arabic translations in the shipped image
+# (stage 8 RTL); other languages are trimmed to save ~200 MB.
 # Delete this file and reinstall packages to get translations back.
 path-exclude=/usr/share/locale/*
 path-include=/usr/share/locale/en/*
 path-include=/usr/share/locale/en_US/*
 path-include=/usr/share/locale/en_GB/*
+path-include=/usr/share/locale/ur/*
+path-include=/usr/share/locale/ar/*
 path-include=/usr/share/locale/locale.alias
 EOF
 
@@ -314,7 +317,7 @@ in_chroot '
     apt-get purge -y systemsettings evince mpv ristretto >/dev/null 2>&1 || true
     apt-get autoremove --purge -y >/dev/null 2>&1 || true
     # locale / timezone / keyboard defaults (installer can change all)
-    sed -i "s/^# *en_US.UTF-8/en_US.UTF-8/; s/^# *en_GB.UTF-8/en_GB.UTF-8/" /etc/locale.gen
+    sed -i "s/^# *en_US.UTF-8/en_US.UTF-8/; s/^# *en_GB.UTF-8/en_GB.UTF-8/; s/^# *ur_PK UTF-8/ur_PK.UTF-8 UTF-8/; s/^# *ar_EG.UTF-8/ar_EG.UTF-8/" /etc/locale.gen
     locale-gen
     update-locale LANG=en_US.UTF-8
     ln -sf /usr/share/zoneinfo/Etc/UTC /etc/localtime
@@ -340,7 +343,7 @@ in_chroot '
     # zram + the page cache do the useful part for free.
     systemctl enable lightdm NetworkManager bluetooth systemd-timesyncd \
         firewalld systemd-resolved apparmor \
-        power-profiles-daemon upower \
+        power-profiles-daemon upower autorandr \
         markhor-live-setup.service >/dev/null 2>&1 || true
     systemctl mask nftables.service >/dev/null 2>&1 || true
     rm -f /etc/nftables.conf

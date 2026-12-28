@@ -245,6 +245,23 @@ action. Full detail ships in the image at
 `/usr/share/markhor-os/power-and-battery.md`. Suspend/resume on real
 laptops remains untested on real hardware.
 
+## Display, language and accessibility (development tree, after 0.1.2)
+
+Not in the published 0.1.2 ISOs. Multi-monitor layouts persist via
+autorandr (service enabled; save a profile once, it reapplies on
+plug-in), ARandR is the visual layout editor, and HiDPI scaling is
+per-display in Settings — no global scale is forced. Urdu/Arabic:
+`ur_PK.UTF-8`/`ar_EG.UTF-8` locales generated, Noto Nastaliq Urdu +
+Naskh Arabic fonts with fontconfig preferring Nastaliq for Urdu,
+Urdu/Arabic package translations kept in the image, IBus+m17n input
+methods plus xkb pk/ara layouts. Markhor's own apps are not yet
+translated or RTL-mirrored — that is desktop-side work, stated
+plainly rather than faked. Accessibility: Orca screen reader
+(speech-dispatcher/espeak-ng, at-spi2), Magnus magnifier, Onboard
+on-screen keyboard, HighContrast theme. Detail ships in the image at
+`/usr/share/markhor-os/display-language-accessibility.md`. Real
+panels/monitors remain untested on real hardware.
+
 ## Security defaults — sane desktop defaults, not a hardened server
 
 - **Firewall on, default-deny incoming**: 0.1.1 shipped a static

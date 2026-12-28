@@ -249,6 +249,40 @@ vulkan-tools
 powertop
 brightness-udev
 
+# --- display / language / accessibility (stage 8, dev after 0.1.2) ---
+# Multi-monitor: Markhor Settings drives xrandr (resolution/scale/
+# arrange, with keep/revert), but profile persistence across
+# plug/unplug is autorandr's job (udev + systemd service, profiles in
+# ~/.config/autorandr); arandr is the visual layout editor that can
+# save those profiles. HiDPI scaling itself is Settings/xrandr --
+# no global GDK_SCALE/Xft.dpi is forced here, because a wrong global
+# scale breaks every app on a normal display; the in-image doc
+# (/usr/share/markhor-os/display-language-accessibility.md) explains
+# the per-display path.
+# Urdu/Arabic RTL: Noto Nastaliq Urdu + Naskh Arabic already ship in
+# fonts-noto-core; builders now also generate ur_PK.UTF-8 and
+# ar_EG.UTF-8 locales, keep ur/ar package translations (dpkg
+# path-include), and fontconfig prefers Nastaliq for Urdu. ibus +
+# ibus-m17n give Urdu/Arabic input methods (xkb pk/ara layouts were
+# already present). Full UI translation of Markhor's own apps is a
+# desktop-side gap, stated in the doc -- not faked here.
+# Accessibility: orca screen reader (+ speech-dispatcher/espeak-ng,
+# at-spi2-core/libatk-adaptor so GTK apps expose themselves), magnus
+# screen magnifier, onboard on-screen keyboard. The HighContrast GTK
+# theme already ships with adwaita-icon-theme's stack; Markhor
+# Settings has increase-contrast/reduce-motion toggles (desktop).
+arandr
+autorandr
+ibus
+ibus-m17n
+orca
+speech-dispatcher
+espeak-ng
+at-spi2-core
+libatk-adaptor
+magnus
+onboard
+
 # --- daily-driver apps not already in the Markhor .deb ---
 # Duplicates removed in 0.1.1 (Markhor 0.1.4.1 covers them; associations
 # in overlay etc/xdg/mimeapps.list): Evince and Ristretto -> Markhor
